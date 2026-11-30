@@ -1,6 +1,7 @@
 """Limited public-page fetcher: pin validated DNS answers, recheck every redirect."""
 import http.client
 import ipaddress
+import random
 import socket
 import ssl
 import time
@@ -58,7 +59,14 @@ def _fetch_public(url, *, image=False, document=False, post_data=None):
                 continue
             if response.status == 429 and throttle_retries < 2:
                 throttle_retries += 1
-                time.sleep(1.5)
+                delay = 1.5
+                retry_after = response.getheader('Retry-After')
+                if retry_after:
+                    try:
+                        delay = min(8, max(.5, float(retry_after)))
+                    except ValueError:
+                        pass
+                time.sleep(delay + random.uniform(0, .5))
                 continue
             if response.status != 200:
                 raise ValueError(f'La fuente no permitió la consulta automática (HTTP {response.status}). Abre el sitio original.')

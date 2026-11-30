@@ -75,12 +75,14 @@ def photo(provider, page):
             raw, _ = fetch_document(doc['url'])
             if sha256(raw).hexdigest() != doc['sha256']:
                 raise ValueError('El documento ha cambiado; la foto necesita una nueva revisión.')
-            _document = (provider, raw, now)
+            # Cache the parsed reader (not the raw bytes) so repeated photo
+            # requests reuse one in-RAM PDF without re-parsing 21 MB each time.
+            _document = (provider, PdfReader(BytesIO(raw), strict=True), now)
             if _expiry:_expiry.cancel()
             _expiry = Timer(300, _expire_document)
             _expiry.daemon = True
             _expiry.start()
-        reader = PdfReader(BytesIO(_document[1]), strict=True)
+        reader = _document[1]
         images = reader.pages[page-1].images
         candidates = []
         for name in images.keys():

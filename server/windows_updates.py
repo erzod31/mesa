@@ -5,6 +5,7 @@ to be exercised with fakes without executing any updater/installer on the host.
 """
 from __future__ import annotations
 import base64
+import binascii
 import configparser
 import hashlib
 import json
@@ -21,6 +22,7 @@ import urllib.parse
 import urllib.request
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from cryptography.exceptions import InvalidSignature
 
 DEFAULT_FEED = 'https://starfly.tailc69897.ts.net:9443/descargar/windows-update.json'
 PUBLIC_KEY = Path(__file__).with_name('windows_update_key.pub')
@@ -57,7 +59,7 @@ def parse_release(envelope,feed,public_key=None):
     try:
         raw=bytes.fromhex((public_key or PUBLIC_KEY.read_text(encoding='ascii')).strip())
         Ed25519PublicKey.from_public_bytes(raw).verify(base64.b64decode(envelope['signature'],validate=True),canonical(data))
-    except Exception as error:
+    except (ValueError, OSError, binascii.Error, InvalidSignature) as error:
         raise UpdateError('La firma del canal no corresponde a Mesa.') from error
     if not isinstance(data,dict): raise UpdateError('Versión incorrecta.')
     version,code,size=data.get('version'),data.get('version_code'),data.get('size')

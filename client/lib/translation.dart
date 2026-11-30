@@ -145,15 +145,21 @@ Iterable<_Part> _sentenceParts(String text) sync* {
   yield* _boundedParts(text.substring(start));
 }
 
+final _partsPatternCache = <String, RegExp>{};
+final _partsLookupCache = <String, Map<String, String>>{};
+
 Iterable<_Part> _textParts(String text, Map<String, dynamic> terms) sync* {
   const letters = 'A-Za-zÀ-ÖØ-öø-ÿ';
   final keys = terms.keys.toList()
     ..sort((a, b) => b.length.compareTo(a.length));
-  final pattern = RegExp(
+  final cacheKey = keys.join('\u0000');
+  // The glossary is cached; compiling the giant alternation once per source
+  // language avoids rebuilding it for every sentence of every recipe.
+  final pattern = _partsPatternCache[cacheKey] ??= RegExp(
     '(?<![$letters])(${keys.map(RegExp.escape).join('|')})(?![$letters])',
     caseSensitive: false,
   );
-  final lookup = {
+  final lookup = _partsLookupCache[cacheKey] ??= {
     for (final key in keys) key.toLowerCase(): terms[key] as String,
   };
   var start = 0;

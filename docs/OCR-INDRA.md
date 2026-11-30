@@ -1,4 +1,4 @@
-# OCR de Mesa 1.17.0+34
+# OCR de Mesa · Indra OCR 1.1.2
 
 Indra OCR 1.1.2, de https://github.com/datalab-to/indra, sustituye el OCR
 Android de ML Kit. Se mantienen los traductores existentes; son otra función.

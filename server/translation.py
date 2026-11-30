@@ -100,6 +100,7 @@ def _model_digest(files):
     return digest.hexdigest()
 
 
+@lru_cache(maxsize=8)
 def model_identity(source,target):
     folder=model_folder(source,target)
     paths=[p for p in sorted(folder.rglob('*')) if p.is_file() and (p.suffix in ('.bin','.spm','.model','.json') or 'vocabulary' in p.name)]

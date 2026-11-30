@@ -1,4 +1,8 @@
-"""Extract a release and exercise its own OCR runtime; never run setup/uninstall."""
+"""Extract a release and exercise its own OCR runtime; never run setup/uninstall.
+
+Legacy: one-shot verifier for the Indra OCR 1.17.0+34 payload; its expected
+version is pinned to that historical release.
+"""
 import argparse
 from datetime import datetime, timezone
 import hashlib

@@ -92,7 +92,7 @@ def test_photo_retry_does_not_repeat_already_saved_downloads(monkeypatch):
     monkeypatch.setattr('server.fetcher.fetch_image',lambda url: calls.append(url) or (_ for _ in ()).throw(ValueError('offline')))
     r={'photos':[{'url':'https://example.org/saved.jpg'},{'url':'https://example.org/missing.jpg'}]}
     hydrate_photos(r,skip_urls={'https://example.org/saved.jpg'})
-    assert calls==[] and len(r['photos'])==2
+    assert calls==[] and [p['url'] for p in r['photos']]==['https://example.org/missing.jpg']
 
 
 def test_registry_only_holds_sources_with_in_app_content():

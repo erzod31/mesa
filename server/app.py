@@ -7,6 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Literal
 import base64
+import getpass
 import http.client
 import asyncio
 import io
@@ -15,6 +16,7 @@ import math
 import os
 import secrets
 import sqlite3
+import subprocess
 import time
 import uuid
 
@@ -25,7 +27,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.concurrency import run_in_threadpool
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, field_validator
-from .online_photos import online_recipe_data, online_photo_tree, online_photo_url
+from .online_photos import online_recipe_data, online_photo_tree, online_photo_url, photo_url_resolves_public
 
 MAX_BODY = 12_000_000
 DATA = Path(os.environ.get('RECETARIO_DATA', Path(__file__).resolve().parents[1] / 'data'))
@@ -34,6 +36,26 @@ bearer = HTTPBearer(auto_error=False)
 
 def stamp():
     return datetime.now(timezone.utc).isoformat()
+
+
+def restrict_file_permissions(path: Path) -> None:
+    """Limit a sensitive file to the current user (and SYSTEM on Windows).
+
+    The admin token in desktop-connection.json grants full API access, so it
+    must not remain readable by other local accounts. Best-effort: a failure
+    leaves the default ACL in place rather than aborting startup.
+    """
+    try:
+        if os.name == 'nt':
+            subprocess.run(
+                ['icacls', str(path), '/inheritance:r', '/grant:r',
+                 f'{getpass.getuser()}:(F)', 'SYSTEM:(F)'],
+                check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+        else:
+            os.chmod(path, 0o600)
+    except Exception:
+        pass
 
 
 class Invite(BaseModel):
@@ -233,6 +255,8 @@ def create_app(data_dir: Path | None = None):
             token = secrets.token_urlsafe(36)
             con.execute('INSERT INTO users VALUES (?,?,?,?,0)', (str(uuid.uuid4()), 'Administrador', 'admin', sha256(token.encode()).hexdigest()))
             (root / 'desktop-connection.json').write_text(json.dumps({'url': 'http://127.0.0.1:8765', 'token': token}, indent=2), encoding='utf-8')
+        # Reapplied on every startup so an older file also gets tightened.
+        restrict_file_permissions(root / 'desktop-connection.json')
 
         # Keep receipt fingerprints immutable so older clients can retry.
         if not con.execute("SELECT 1 FROM meta WHERE key='online-photos-v1'").fetchone():
@@ -291,6 +315,7 @@ def create_app(data_dir: Path | None = None):
     api.add_middleware(GZipMiddleware, minimum_size=1200, compresslevel=4)
     api.state.db = db
     api.state.root = root
+    api.state.rate_limits = {}
 
     @api.middleware('http')
     async def limit_body(request: Request, call_next):
@@ -324,6 +349,17 @@ def create_app(data_dir: Path | None = None):
         if actor['role'] != 'admin':
             raise HTTPException(403, 'Solo el administrador puede realizar esta acción.')
         return actor
+
+    def rate_limited(actor, bucket, limit, window):
+        # Outbound-fetch endpoints can make the server download arbitrary URLs;
+        # cap bursts per authenticated client without external dependencies.
+        key = (actor['id'], bucket)
+        now = time.monotonic()
+        stamps = api.state.rate_limits.setdefault(key, [])
+        stamps[:] = [t for t in stamps if now - t < window]
+        if len(stamps) >= limit:
+            raise HTTPException(429, 'Demasiadas consultas seguidas. Espera un momento y reintenta.')
+        stamps.append(now)
 
     def entity(row):
         return {'id': row['id'], 'kind': row['kind'], 'revision': row['revision'], 'data': json.loads(row['data']), 'deleted': bool(row['deleted']), 'updated': row['updated'], 'author': row['author']}
@@ -519,6 +555,7 @@ def create_app(data_dir: Path | None = None):
 
     @api.post('/v1/import-url')
     def import_url(body: ImportUrl, actor=Depends(user)):
+        rate_limited(actor, 'import-url', 30, 60)
         from .fetcher import fetch_page
         from .importer import extract_recipe
         try:
@@ -559,8 +596,6 @@ def create_app(data_dir: Path | None = None):
                 from .open_catalogs import wiki_recipe
                 return wiki_recipe(wiki_source,body.url)
             page, source = fetch_page(body.url)
-            from .catalogs import SOURCES
-            from urllib.parse import urlsplit
             target = urlsplit(source)
             provider = body.provider or next((s['id'] for s in SOURCES.values() if s['mode']=='web'
                         and target.hostname in {urlsplit(s['url']).hostname,*s.get('aliases',[])}
@@ -572,12 +607,19 @@ def create_app(data_dir: Path | None = None):
                 publisher_origin(result, provider)
             from .photos import hydrate_photos
             hydrate_photos(result, skip_urls=set(body.skip_photos))
+            # Drop photo references whose hostname resolves to a non-public
+            # address; the client re-validates and pins DNS before fetching.
+            result['photos'] = [p for p in result.get('photos', []) if photo_url_resolves_public(p.get('url', ''))]
+            urls = {p.get('url') for p in result['photos']}
+            if result.get('image_url') not in urls:
+                result.pop('image_url', None)
             return result
         except (ValueError, OSError, TimeoutError, http.client.HTTPException) as exc:
             raise HTTPException(422, str(exc) or 'No se pudo extraer el enlace. Abre la fuente original y conserva la receta como borrador.') from exc
 
     @api.get('/v1/catalog/{provider}')
     def catalog(provider: str, q: str = Query(default='', max_length=4000), cursor: str | None = Query(default=None, max_length=80), actor=Depends(user)):
+        rate_limited(actor, 'catalog', 120, 60)
         from .catalogs import publisher_catalog
         try:
             return publisher_catalog(provider, q, cursor)

@@ -148,7 +148,8 @@ def main():
         assert imported['steps']==['Batir.'] and imported['ingredients']==['2 huevos']
     with opener.open(f'http://127.0.0.1:{launch["downloadPort"]}/descargar/update.json',timeout=5) as response:
         feed=json.load(response)
-        assert feed['version_code']==32
+    bundled_feed=json.loads((extracted/'updates/android-update.json').read_text(encoding='utf-8-sig'))
+    assert feed['version_code']==bundled_feed['version_code'] and feed['version']==bundled_feed['version']
     for language,text in {'en':'Mix 2 eggs.','fr':'Mélanger 2 œufs.','it':'Mescolare 2 uova.','de':'2 Eier mischen.','pt':'Misture 2 ovos.'}.items():
         recipe={'title':text,'language':language,'ingredients':['2 huevos'],'steps':[text],'servings':2,'tags':[]}
         body=json.dumps({'recipe':recipe,'source':language}).encode()

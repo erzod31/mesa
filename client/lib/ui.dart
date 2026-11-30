@@ -111,12 +111,12 @@ class MesaApp extends StatelessWidget {
   final Cookbook store;
   final KitchenTimers timers;
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: store,
-    builder: (context, _) => MaterialApp(
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: store.darkMode,
+    builder: (context, dark, _) => MaterialApp(
       title: 'Mesa · Recetario familiar',
       debugShowCheckedModeBanner: false,
-      themeMode: store.dark ? ThemeMode.dark : ThemeMode.light,
+      themeMode: dark ? ThemeMode.dark : ThemeMode.light,
       theme: theme(Brightness.light),
       darkTheme: theme(Brightness.dark),
       home: Home(store: store, timers: timers),

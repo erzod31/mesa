@@ -1,4 +1,8 @@
-"""Install bounded Argos model data inside this project; no cloud translation API."""
+"""Install bounded Argos model data inside this project; no cloud translation API.
+
+Legacy: superseded by setup_opus_translation.py (OPUS CTranslate2). Kept only
+for the historical setup path referenced in README.md.
+"""
 import hashlib
 import json
 from pathlib import Path

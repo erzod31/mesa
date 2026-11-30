@@ -16,8 +16,6 @@ import time
 import secrets
 import base64
 
-VERSION = '1.18.2+37'
-
 
 def free_port():
     with socket.socket() as listener:
@@ -27,6 +25,27 @@ def free_port():
 
 def read_json(path):
     return json.loads(path.read_text(encoding='utf-8-sig'))
+
+
+def app_version(installation: Path) -> str:
+    # The installed payload always carries its version in the manifest; the
+    # launcher must never hardcode a build-specific version because it drives
+    # the update flow (version_code) and the reported installed version.
+    try:
+        manifest = read_json(installation / 'payload-manifest.json')
+        if manifest.get('appVersion'):
+            return str(manifest['appVersion'])
+    except (OSError, ValueError, KeyError, json.JSONDecodeError):
+        pass
+    # Development fallback: resolve the client version from the repository.
+    try:
+        pubspec = Path(__file__).resolve().parents[1] / 'client/pubspec.yaml'
+        for line in pubspec.read_text(encoding='utf-8').splitlines():
+            if line.startswith('version:'):
+                return line.split(':', 1)[1].strip()
+    except (OSError, ValueError):
+        pass
+    return '0.0.0+0'
 
 
 def main(argv=None):
@@ -43,6 +62,7 @@ def main(argv=None):
     if args.isolated_api_port is not None and (not args.isolated_profile or not 1024 <= args.isolated_api_port <= 65535):
         parser.error('--isolated-api-port necesita perfil aislado y puerto 1024–65535.')
     installation = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parents[1]
+    version = app_version(installation)
     profile = args.isolated_profile or Path(os.environ['LOCALAPPDATA']) / 'Mesa'
     from server.server_profile import select_server_data
     data = select_server_data(profile, isolated=bool(args.isolated_profile))
@@ -88,7 +108,7 @@ def main(argv=None):
             first = recognize_image(buffer.getvalue())
             second = recognize_image(buffer.getvalue())
             assert all(fragment in second['text'] for fragment in ('2 huevos', '250', 'Batir', '10 minutos'))
-            return {'version': VERSION, 'health': health.json(), 'saveRead': True, 'translation': translated,
+            return {'version': version, 'health': health.json(), 'saveRead': True, 'translation': translated,
                     'ocr':{'engine':second['engine'], 'text':second['text'], 'cold_ms':first['elapsed_ms'],
                            'warm_ms':second['elapsed_ms'], 'license_url':second['license_url']},
                     'isolatedProfile': str(profile)}
@@ -156,7 +176,7 @@ def main(argv=None):
             from server.windows_updates import WindowsUpdateService
             session=secrets.token_urlsafe(32)
             app.state.windows_update_session=session
-            app.state.windows_updater=WindowsUpdateService(installation,profile/'updates',VERSION,
+            app.state.windows_updater=WindowsUpdateService(installation,profile/'updates',version,
                 allow_apply=not bool(args.isolated_profile))
             session_info=base64.urlsafe_b64encode(json.dumps({'url':url,'session':session}).encode()).decode()
             launch.append('--windows-update-session='+session_info)
@@ -166,7 +186,7 @@ def main(argv=None):
         try:
             process = subprocess.Popen(launch, cwd=installation / 'app')
             if args.report:
-                args.report.write_text(json.dumps({'launcherPid': os.getpid(), 'clientPid': process.pid, 'apiPort': api_port, 'downloadPort': download_port, 'profile': str(profile), 'version': VERSION}, indent=2), encoding='utf-8')
+                args.report.write_text(json.dumps({'launcherPid': os.getpid(), 'clientPid': process.pid, 'apiPort': api_port, 'downloadPort': download_port, 'profile': str(profile), 'version': version}, indent=2), encoding='utf-8')
             return process.wait()
         finally:
             if owned_server:

@@ -1,6 +1,7 @@
 """Photo metadata only: recipe imports and persistence never fetch image bytes."""
 from urllib.parse import urlsplit
 import ipaddress
+import socket
 
 
 def online_photo_url(value):
@@ -20,6 +21,30 @@ def online_photo_url(value):
             return True  # The displaying device validates DNS and pins the IP.
     except ValueError:
         return False
+
+
+def photo_url_resolves_public(value):
+    """Reject photo hosts that resolve to non-global addresses (defense-in-depth).
+
+    `online_photo_url` validates structure only; the client resolves and pins
+    DNS before fetching. This extra check drops, at import time, domains that
+    resolve to private/link-local addresses. It fails open on DNS errors so an
+    offline import still accepts the reference (the client re-validates anyway).
+    """
+    try:
+        url = urlsplit(value)
+        host = url.hostname or ''
+        try:
+            ipaddress.ip_address(host)
+            return True  # Already validated structurally as an IP literal.
+        except ValueError:
+            pass
+        addresses = socket.getaddrinfo(host, url.port or 443, type=socket.SOCK_STREAM)
+        if not addresses:
+            return True
+        return all(ipaddress.ip_address(item[4][0]).is_global for item in addresses)
+    except (OSError, socket.gaierror, ValueError):
+        return True
 
 
 def online_recipe_data(data):

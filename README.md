@@ -1,10 +1,10 @@
-# Mesa 1.18.0 (código 35) · actualización desde la app
+# Mesa 1.19.6 (código 44) · actualización desde la app
 
 Windows y Android incluyen `Mi espacio > Actualizar Mesa`: versión instalada,
 búsqueda, descarga verificada y confirmación para el instalador de su sistema.
 Windows añade canal firmado y asistente independiente para cerrar y reabrir
 Mesa conservando datos. Android conserva el certificado familiar. Los canales
-candidatos no se han publicado: Android sigue anunciando 1.16.0+32 y el feed
+candidatos no se han publicado: Android sigue anunciando 1.18.1+36 y el feed
 Windows queda pendiente de activación. Las copias Windows antiguas necesitan
 una primera instalación manual. [Flujo, transición y límites](docs/IN-APP-UPDATES.md).
 
@@ -26,7 +26,7 @@ Toda entrega incluye instalador Windows. El paquete vigente se identifica en
 `dist/windows-installer.json`. Incluye la app, el servidor y sus componentes de ejecución y traducción básica;
 no exige Python ni herramientas de desarrollo. Tiene accesos directos y
 desinstalación que conserva los datos. La versión Android publicada sigue siendo
-1.16.0+32 hasta publicar explícitamente la nueva APK; sus paquetes anteriores se conservan. Detalles de uso y compilación:
+1.18.1+36 hasta publicar explícitamente la nueva APK; sus paquetes anteriores se conservan. Detalles de uso y compilación:
 [docs/WINDOWS-INSTALLER.md](docs/WINDOWS-INSTALLER.md). La opción de perfil aislado
 permite comprobar el arranque sin usar las recetas, credenciales ni notificaciones
 del perfil normal.

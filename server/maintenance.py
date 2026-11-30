@@ -18,8 +18,13 @@ def restore(backup: Path, root: Path):
     with socket.socket() as probe:
         if probe.connect_ex(('127.0.0.1',8765)) == 0:
             raise ValueError('Detén el servidor de Mesa antes de restaurar.')
-    with closing(sqlite3.connect(backup.as_uri()+'?mode=ro',uri=True)) as source:
-        if source.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
+    try:
+        source = sqlite3.connect(backup.as_uri()+'?mode=ro',uri=True)
+        integrity = source.execute('PRAGMA integrity_check').fetchone()[0]
+    except sqlite3.DatabaseError as error:
+        raise ValueError('La copia no es una base de datos de Mesa válida.') from error
+    with closing(source):
+        if integrity != 'ok':
             raise ValueError('La copia no pasa la comprobación de integridad.')
         tables = {row[0] for row in source.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if not {'entities','users','changes','operations','history','meta','invites'} <= tables:

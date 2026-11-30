@@ -1,10 +1,11 @@
 import base64
 import json
+import socket
 
 from fastapi.testclient import TestClient
 
 from server.app import create_app
-from server.online_photos import online_recipe_data, online_photo_url
+from server.online_photos import online_recipe_data, online_photo_url, photo_url_resolves_public
 from server.test_api import api, send, recipe
 from server.test_photos import photo_bytes
 
@@ -24,6 +25,21 @@ def test_photo_references_select_legacy_cover_and_reject_private_urls():
                 'https://100.100.100.100/p.jpg', 'https://mesa.tail123.ts.net/p.jpg',
                 'https://localhost/p.jpg'):
         assert not online_photo_url(url)
+
+
+def test_photo_url_resolves_public_rejects_private_resolution(monkeypatch):
+    monkeypatch.setattr(socket, 'getaddrinfo',
+                        lambda *a, **k: [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('10.0.0.5', 443))])
+    assert not photo_url_resolves_public('https://servicio-interno.example/p.jpg')
+
+    monkeypatch.setattr(socket, 'getaddrinfo',
+                        lambda *a, **k: [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', 443))])
+    assert photo_url_resolves_public('https://example.org/p.jpg')
+
+    def no_dns(*a, **k):
+        raise socket.gaierror('no dns')
+    monkeypatch.setattr(socket, 'getaddrinfo', no_dns)
+    assert photo_url_resolves_public('https://example.org/p.jpg')  # fail open
 
 
 def test_import_url_does_not_download_image_bytes(api, monkeypatch):

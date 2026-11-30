@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 
 import 'photo_data.dart';
 import 'licensed_photos.dart';
+import 'log.dart';
 
 export 'photo_data.dart';
 
@@ -240,7 +241,8 @@ class _RecipePhotoState extends State<RecipePhoto> with WidgetsBindingObserver {
         image = decoded;
         decoded = null;
       });
-    } catch (_) {
+    } catch (error) {
+      logDiagnostic('Foto no se pudo mostrar', error);
       if (mounted && current == requestId) setState(() => failed = true);
     } finally {
       decoded?.dispose();

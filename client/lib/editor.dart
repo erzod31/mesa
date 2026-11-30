@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'models.dart';
 import 'input_files.dart';
+import 'log.dart';
 import 'photos.dart';
 import 'catalogs.dart';
 import 'library.dart';
@@ -54,7 +55,9 @@ class _RecipeEditorState extends State<RecipeEditor> {
     if (widget.initial == null && draft != null && draft.isNotEmpty) {
       try {
         value = jsonDecode(draft);
-      } catch (_) {}
+      } catch (error) {
+        logDiagnostic('Borrador dañado ignorado ($draftKey)', error);
+      }
     }
     value = onlineRecipeData(Map<String, dynamic>.from(value));
     image = coverImage(value);

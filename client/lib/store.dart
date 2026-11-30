@@ -18,6 +18,7 @@ import 'package:uuid/uuid.dart';
 import 'models.dart';
 import 'photo_data.dart';
 import 'translation.dart';
+import 'api.dart';
 
 class LocalDb extends GeneratedDatabase {
   LocalDb(super.executor);
@@ -95,6 +96,10 @@ class Cookbook extends ChangeNotifier {
   Future<void> _writes = Future.value();
   Timer? _timer;
   bool _indexesReady = false;
+  late final MesaApi api = MesaApi(client, () => url, () => token);
+  /// Fires only when the light/dark preference changes, so the app shell can
+  /// rebuild the theme without rebuilding on every unrelated store change.
+  final ValueNotifier<bool> darkMode = ValueNotifier<bool>(false);
   String get url => prefs['url'] ?? '';
   String get generation => prefs['generation'] ?? '';
   bool get editable => role != 'reader';
@@ -242,6 +247,7 @@ class Cookbook extends ChangeNotifier {
     }
     role = prefs['role'] ?? 'editor';
     profile = prefs['profile'] ?? 'Mi recetario';
+    darkMode.value = prefs['dark'] == 'true';
     notifyListeners();
   }
 
@@ -296,7 +302,15 @@ class Cookbook extends ChangeNotifier {
       } catch (_) {}
     }
     await _pref(key, clean);
-    await load(readSecrets: false);
+    // A preference write never changes entities, conflicts or the outbox.
+    // Update the in-memory view instead of reloading the whole database: a
+    // draft autosaves every ~450 ms and used to reload every recipe on each
+    // keystroke.
+    prefs[key] = clean;
+    if (key == 'role') role = clean;
+    if (key == 'profile') profile = clean;
+    if (key == 'dark') darkMode.value = clean == 'true';
+    notifyListeners();
   });
   Future<void> _put(Entry entry) =>
       db.customStatement('INSERT OR REPLACE INTO entities VALUES (?,?,?,?,?)', [
@@ -437,110 +451,18 @@ class Cookbook extends ChangeNotifier {
     bool authorized = true,
     String? target,
     Duration? responseTimeout,
-  }) async {
-    final base = target ?? url;
-    if (base.isEmpty) {
-      throw Exception(
-        'Conecta el ordenador con Mesa para consultar o importar esta fuente.',
+  }) =>
+      api.request(
+        method,
+        path,
+        body: body,
+        binaryBody: binaryBody,
+        authorized: authorized,
+        target: target,
+        responseTimeout: responseTimeout,
       );
-    }
-    final retryable = method == 'GET' || path == '/v1/push';
-    final encoded = body == null ? null : jsonEncode(body);
-    http.Response? res;
-    for (var attempt = 0; attempt < (retryable ? 3 : 1); attempt++) {
-      try {
-        final req = http.Request(method, Uri.parse('$base$path'))
-          ..followRedirects = false;
-        req.headers['Content-Type'] = binaryBody == null
-            ? 'application/json'
-            : 'application/octet-stream';
-        if (authorized) req.headers['Authorization'] = 'Bearer $token';
-        if (binaryBody != null) {
-          req.bodyBytes = binaryBody;
-        } else if (encoded != null) {
-          req.body = encoded;
-        }
-        final streamed = await client
-            .send(req)
-            .timeout(
-              responseTimeout ??
-                  Duration(
-                    seconds: path == '/v1/translate-recipe'
-                        ? 180
-                        : path == '/v1/import-url'
-                        ? 35
-                        : path.startsWith('/v1/catalog/')
-                        ? 35
-                        : 20,
-                  ),
-            );
-        final bytes = <int>[];
-        await for (final chunk in streamed.stream.timeout(
-          const Duration(seconds: 30),
-        )) {
-          if (bytes.length + chunk.length > 32_000_000) {
-            throw Exception(
-              'La respuesta es demasiado grande. Reintenta para descargarla por partes.',
-            );
-          }
-          bytes.addAll(chunk);
-        }
-        res = http.Response.bytes(
-          bytes,
-          streamed.statusCode,
-          headers: streamed.headers,
-        );
-        if (retryable &&
-            [429, 502, 503, 504].contains(res.statusCode) &&
-            attempt < 2) {
-          await Future<void>.delayed(
-            Duration(milliseconds: 400 * (attempt + 1)),
-          );
-          continue;
-        }
-        break;
-      } on TimeoutException {
-        if (!retryable || attempt == 2) rethrow;
-        await Future<void>.delayed(Duration(milliseconds: 400 * (attempt + 1)));
-      } on http.ClientException {
-        if (!retryable || attempt == 2) rethrow;
-        await Future<void>.delayed(Duration(milliseconds: 400 * (attempt + 1)));
-      }
-    }
-    if (res == null) throw Exception('No se pudo recibir la receta.');
-    dynamic value;
-    try {
-      value = jsonDecode(res.body);
-    } catch (_) {
-      throw Exception('El servidor devolvió una respuesta no válida.');
-    }
-    if (res.statusCode >= 400) {
-      throw ApiError(
-        res.statusCode,
-        value is Map ? '${value['detail']}' : 'Error de conexión',
-      );
-    }
-    return value;
-  }
 
-  String validateUrl(String value) {
-    final clean = value.trim().replaceAll(RegExp(r'/+$'), '');
-    final uri = Uri.tryParse(clean);
-    if (uri == null ||
-        uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        (uri.path.isNotEmpty && uri.path != '/') ||
-        uri.hasQuery ||
-        uri.hasFragment ||
-        (uri.scheme != 'https' &&
-            !(uri.scheme == 'http' &&
-                ['127.0.0.1', 'localhost', '10.0.2.2'].contains(uri.host)))) {
-      throw Exception(
-        'Usa la dirección HTTPS de Tailscale. HTTP solo se permite en este ordenador o en el emulador.',
-      );
-    }
-    return clean;
-  }
+  String validateUrl(String value) => api.validateUrl(value);
 
   Future<void> connect(
     String target,
@@ -818,15 +740,17 @@ class Cookbook extends ChangeNotifier {
                 if (rest.isEmpty) {
                   await _put(remote);
                 } else {
-                  final local = get(remote.id)!;
+                  final local = get(remote.id);
                   await _put(
-                    Entry(
-                      local.id,
-                      local.kind,
-                      remote.revision,
-                      local.data,
-                      deleted: local.deleted,
-                    ),
+                    local == null
+                        ? remote
+                        : Entry(
+                            local.id,
+                            local.kind,
+                            remote.revision,
+                            local.data,
+                            deleted: local.deleted,
+                          ),
                   );
                   final following = Map<String, dynamic>.from(
                     jsonDecode(rest.first.read<String>('payload')),
@@ -1046,16 +970,9 @@ class Cookbook extends ChangeNotifier {
   @override
   void dispose() {
     _timer?.cancel();
+    darkMode.dispose();
     client.close();
     unawaited(db.close());
     super.dispose();
   }
-}
-
-class ApiError implements Exception {
-  final int code;
-  final String message;
-  ApiError(this.code, this.message);
-  @override
-  String toString() => message;
 }

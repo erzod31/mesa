@@ -151,17 +151,27 @@ def main():
         'opus-de-es': 'https://huggingface.co/Helsinki-NLP/opus-mt-de-es/raw/main/README.md',
         'pt-en': 'https://raw.githubusercontent.com/uav4geo/LibreTranslate-Models/3d5ca0a2c3c302287339b2944329f767ac1673f4/LICENSE',
     }
+    # Cache downloaded license texts so a rebuild is hermetic and doesn't
+    # depend on the network (first build populates the cache).
+    license_cache = ROOT/'.tools/licenses-cache'
+    license_cache.mkdir(exist_ok=True)
     for model, url in model_sources.items():
         target = licenses/f'{model}-source.txt'
-        if not target.exists():
+        cached = license_cache/f'{model}-source.txt'
+        if not cached.exists():
             with urllib.request.urlopen(url, timeout=40) as response:
-                target.write_bytes(response.read())
+                cached.write_bytes(response.read())
+        if not target.exists():
+            shutil.copy2(cached, target)
     (licenses/'translation-models.txt').write_text('Helsinki-NLP / OPUS-MT: en-es CC BY 4.0; fr-es, it-es y de-es, tarjetas Apache 2.0. Modelos originales convertidos a CTranslate2 CPU int8; se conservan cantidades y tokenizadores. Portuguese-English: UAV4GEO / LibreTranslate-Models, MIT; se incluyen los archivos del paquete pt_en 1.0 usados por el motor existente. No se incluyen Stanza ni modelos TranslateGemma. Las tarjetas y procedencias se conservan junto a este aviso.\nhttps://creativecommons.org/licenses/by/4.0/\nhttps://www.apache.org/licenses/LICENSE-2.0\n', encoding='utf-8')
     for name, url in {'CC-BY-4.0.txt': 'https://creativecommons.org/licenses/by/4.0/legalcode.txt', 'Apache-2.0.txt': 'https://www.apache.org/licenses/LICENSE-2.0.txt'}.items():
-        if not (licenses/name).exists():
+        cached = license_cache/name
+        if not cached.exists():
             request = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 Mesa installer license copy'})
             with urllib.request.urlopen(request, timeout=40) as response:
-                (licenses/name).write_bytes(response.read())
+                cached.write_bytes(response.read())
+        if not (licenses/name).exists():
+            shutil.copy2(cached, licenses/name)
     shutil.copy2(TOOLS/'nsis-3.12/COPYING', licenses/'NSIS-COPYING.txt')
     (licenses/'Visual-C++-runtime.txt').write_text('Microsoft Visual C++ Runtime x64, redistribuibles oficiales de Visual Studio Build Tools 2022 (14.44.35112). Despliegue local en la carpeta de la aplicación, sin instalar componentes globales. Copyright Microsoft Corporation.\nhttps://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files\n', encoding='utf-8')
     shutil.copy2(ROOT/'docs/WINDOWS-INSTALLER.md', stage/'LEEME-Windows.txt')

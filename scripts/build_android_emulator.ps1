@@ -1,3 +1,5 @@
+# Legacy laboratory script: hardcodes the MesaTest AVD and a dated output
+# directory. Not part of the release build flow; use build.ps1 instead.
 param([string]$Serial='emulator-5582')
 $ErrorActionPreference='Stop'
 $taskRoot=Split-Path -Parent $PSScriptRoot

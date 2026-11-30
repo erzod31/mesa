@@ -33,24 +33,6 @@ def clean(text):
     return unescape(re.sub('<[^>]+>', '', str(text))).strip()
 
 
-def find(value):
-    if isinstance(value, dict):
-        types = value.get('@type', [])
-        if isinstance(types, str):
-            types = [types]
-        if 'Recipe' in types:
-            return value
-        for nested in value.values():
-            result = find(nested)
-            if result:
-                return result
-    elif isinstance(value, list):
-        for nested in value:
-            result = find(nested)
-            if result:
-                return result
-
-
 def instructions(value):
     if isinstance(value, str):
         return [clean(x) for x in value.split('\n') if clean(x)]
