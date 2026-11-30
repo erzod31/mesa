@@ -16,11 +16,22 @@ def restrict_signing_acl(path: Path) -> None:
     accounts. Best-effort: a failure keeps the default ACL.
     """
     try:
+        user = getpass.getuser()
+        # Directory: grant with inheritance so files created later stay private.
         subprocess.run(
             ['icacls', str(path), '/inheritance:r', '/grant:r',
-             f'{getpass.getuser()}:(OI)(CI)F', 'SYSTEM:(OI)(CI)F', '/t', '/c'],
+             f'{user}:(OI)(CI)F', 'SYSTEM:(OI)(CI)F'],
             check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
+        # Existing files: explicit Full control. The (OI)(CI) inheritance flags
+        # are invalid on files and would leave an empty DACL if applied with /t.
+        for entry in path.iterdir():
+            if entry.is_file():
+                subprocess.run(
+                    ['icacls', str(entry), '/inheritance:r', '/grant:r',
+                     f'{user}:F', 'SYSTEM:F'],
+                    check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
     except Exception:
         pass
 
