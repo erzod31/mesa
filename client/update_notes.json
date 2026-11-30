@@ -1,4 +1,5 @@
 [
-  "Corrige la descarga de las fotos del Recetario de Los Ríos; ahora se sirven desde el documento igual que las de Mesa polaca.",
-  "El cliente ya no limita el reconocimiento de fotos de libros a un único recetario."
+  "Refactoriza el cliente y el servidor: la red se separa en MesaApi, la interfaz se divide en páginas y el tema cambia sin reconstruir toda la aplicación.",
+  "Refuerza la seguridad: protege el token de administración y las claves de firma, valida las direcciones de las fotos y limita las consultas de importación.",
+  "Corrige la versión que muestra el instalador de Windows y evita un cierre inesperado al sincronizar recetas eliminadas."
 ]

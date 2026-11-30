@@ -1,6 +1,6 @@
 # Mesa para Windows
 
-Windows 1.19.6+44 incluye instalador x64 por usuario, cliente Flutter, servidor
+Windows 1.19.7+45 incluye instalador x64 por usuario, cliente Flutter, servidor
 familiar, Python privado y bibliotecas nativas, modelos de traducción básica
 para inglés, francés, italiano, alemán y portugués, y la actualización Android
 que el empaquetador seleccione. Incluye Indra OCR y sus modelos CPU para leer
@@ -17,7 +17,7 @@ El programa se instala en `%LOCALAPPDATA%\Programs\Mesa`. El servidor conserva
 sus datos en `%LOCALAPPDATA%\Mesa\server`; el cliente mantiene su carpeta habitual
 de soporte de aplicación. Actualizar o desinstalar no borra estas carpetas.
 
-Desde 1.19.6+44 se puede seleccionar explícitamente un servidor existente sin
+Desde 1.19.7+45 se puede seleccionar explícitamente un servidor existente sin
 importar, copiar o mezclar familias. Con Mesa cerrada, guarda
 `%LOCALAPPDATA%\Mesa\server-profile.json` con `schema: 1` y
 `server_data_directory` como ruta absoluta de su carpeta de datos. Esa carpeta
