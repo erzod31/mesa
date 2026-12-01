@@ -112,6 +112,8 @@ def translate_texts(texts, source):
     from .translation import polish_culinary, restore_numbers
     output = []
     for original, translated in zip(texts, result):
+        # MyMemory may return non-breaking spaces; normalize them.
+        translated = translated.replace('\u00a0', ' ')
         try:
             output.append(polish_culinary(original, restore_numbers(original, translated, allow_words=True)))
         except ValueError:
