@@ -151,14 +151,14 @@ def translate_texts(texts, source):
     if source == 'es': return list(texts)
     if source not in SUPPORTED: raise ValueError('Idioma no compatible. Mesa traduce inglés, francés, italiano, alemán y portugués al español; se conserva el original.')
     if len(texts) > 1100 or sum(len(t) for t in texts) > 120000: raise ValueError('La receta es demasiado larga.')
-    from . import quality_translation
-    if quality_translation.available():
+    from . import online_translation
+    if online_translation.available():
         try:
-            return quality_translation.translate_texts(texts, source)
+            return online_translation.translate_texts(texts, source)
         except (ValueError, RuntimeError, OSError):
-            # The dedicated worker rejected the output (incomplete markers,
-            # altered quantities or timeout): use the local OPUS engine as
-            # backup instead of failing the translation.
+            # The online provider was unreachable or rejected the output:
+            # use the bundled local OPUS engine as the offline fallback
+            # instead of failing the translation.
             pass
     from . import translation_cache
     direct=(ROOT/f'opus-{source}-es/download.json').is_file()
