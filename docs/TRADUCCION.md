@@ -14,7 +14,7 @@ Los cambios de motor se contrastaron con las mismas frases y con recetas complet
 
 ## Implementación
 
-El ordenador traduce con un proveedor **online** configurable — **sin cuenta ni clave** mediante MyMemory (5K-50K caracteres/día) o el endpoint web de Google; o con API key mediante Azure AI Translator (2 M/mes), Google Cloud Translation (500 K/mes), DeepL (crédito único de 1 M) o LibreTranslate — cuando hay configuración en `data/online-translation.json`; esa configuración es privada y no se incluye en la APK ni en el instalador. Si no hay proveedor configurado o falla la red, se usa el motor **OPUS incluido** como respaldo offline. Con un proveedor online, los campos de la receta (ingredientes y pasos) se envían a ese servicio; sin él, todo permanece en el ordenador. La opción local anterior (TranslateGemma con Ollama) se retiró por peso y lentitud.
+El ordenador traduce con un proveedor **online** configurable, **sin cuenta ni clave**, mediante MyMemory (5K-50K caracteres/día) o el endpoint web de Google, cuando hay configuración en `data/online-translation.json`; esa configuración es privada y no se incluye en la APK ni en el instalador. Si no hay proveedor configurado o falla la red, se usa el motor **OPUS incluido** como respaldo offline. Con un proveedor online, los campos de la receta (ingredientes y pasos) se envían a ese servicio; sin él, todo permanece en el ordenador. La opción local anterior (TranslateGemma con Ollama) se retiró por peso y lentitud.
 
 El traductor recibe campos completos con separación comprobable. Antes de traducir, las cantidades y unidades reconocidas se delimitan; después se recuperan de los originales y se verifica cada campo. No puede introducir conversiones como 350 °F → 175 °C en los datos guardados. Las equivalencias prácticas de Mesa, por ejemplo 350 °F → 180 °C, se aplican únicamente en presentación. Las fracciones y el formato decimal originales se conservan. Si el motor omite un campo, se reintenta ese grupo como campos completos individuales. Una respuesta incompleta o con cantidades diferentes se descarta.
 
@@ -32,10 +32,8 @@ Los ejemplos completos revisados proceden de las páginas públicas de pastel 1-
 
 - [ML Kit: traducción local y limitaciones de calidad](https://developers.google.com/ml-kit/language/translation): explica el uso del inglés como intermediario para otras parejas.
 - [ML Kit en Android](https://developers.google.com/ml-kit/language/translation/android): descarga de modelos y ejecución local.
-- [Azure AI Translator](https://learn.microsoft.com/azure/ai-services/translator/): API online con 2 M caracteres/mes gratuitos.
-- [Google Cloud Translation](https://cloud.google.com/translate): API online con 500 K caracteres/mes gratuitos.
-- [DeepL API](https://developers.deepl.com/): crédito único de 1 M caracteres.
-- [LibreTranslate](https://libretranslate.com/): traducción autohospedada.
+- [MyMemory](https://mymemory.translated.net/): API pública de traducción, sin registro.
+- [Google Translate](https://translate.google.com/): endpoint web no oficial usado como alternativa.
 - [Informe técnico de TranslateGemma](https://arxiv.org/abs/2601.09012).
 - [CTranslate2: conversión y ejecución de modelos](https://opennmt.net/CTranslate2/conversion.html): respaldo local sin Torch durante la ejecución.
 - [Modelo francés-español de Helsinki-NLP](https://huggingface.co/Helsinki-NLP/opus-mt-fr-es).
