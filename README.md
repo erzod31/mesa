@@ -1,4 +1,4 @@
-# Mesa 1.19.7 (código 45) · actualización desde la app
+# Mesa 1.19.8 (código 46) · actualización desde la app
 
 Windows y Android incluyen `Mi espacio > Actualizar Mesa`: versión instalada,
 búsqueda, descarga verificada y confirmación para el instalador de su sistema.
