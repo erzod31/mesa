@@ -24,7 +24,8 @@ def _fake_http(monkeypatch, payload, seen):
 
     def open_(request, timeout=None):
         seen.append((request.full_url, dict(request.headers)))
-        seen.append(json.loads(request.data.decode('utf-8')))
+        if request.data is not None:
+            seen.append(json.loads(request.data.decode('utf-8')))
         return Response()
 
     opener = type('Opener', (), {'open': staticmethod(open_)} )()
@@ -77,6 +78,26 @@ def test_online_translation_keeps_original_when_number_changes(tmp_path, monkeyp
 def test_online_translation_is_optional_without_config(tmp_path, monkeypatch):
     _configure(monkeypatch, tmp_path, {})
     assert online_translation.available() is False
+
+
+def test_mymemory_provider_without_account(tmp_path, monkeypatch):
+    _configure(monkeypatch, tmp_path, {'provider': 'mymemory'})
+    seen = []
+    _fake_http(monkeypatch, {'responseData': {'translatedText': 'Mezcla 2 huevos.'}, 'responseStatus': 200}, seen)
+    assert online_translation.available() is True
+    assert online_translation.translate_texts(['Mix 2 eggs.'], 'en') == ['Mezcla 2 huevos.']
+    url, _headers = seen[0]
+    assert url.startswith('https://api.mymemory.translated.net/get?')
+    assert 'q=Mix+2+eggs.' in url and 'langpair=en%7Ces' in url
+
+
+def test_google_web_provider_without_account(tmp_path, monkeypatch):
+    _configure(monkeypatch, tmp_path, {'provider': 'google_web'})
+    seen = []
+    _fake_http(monkeypatch, [[['Mezcla 2 huevos.', 'Mix 2 eggs.', None, None]], None, 'en'], seen)
+    assert online_translation.available() is True
+    assert online_translation.translate_texts(['Mix 2 eggs.'], 'en') == ['Mezcla 2 huevos.']
+    assert seen[0][0].startswith('https://translate.googleapis.com/translate_a/single?')
 
 
 def test_libretranslate_provider(tmp_path, monkeypatch):
