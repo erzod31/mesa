@@ -22,7 +22,8 @@ $taskAvd=(& $taskAdb -s $Serial shell getprop ro.boot.qemu.avd_name).Trim()
 if ($taskAvd -ne 'MesaTest') { throw 'Solo se permite el laboratorio MesaTest.' }
 $env:ANDROID_HOME=Join-Path $taskShort '.tools/android'
 $env:ANDROID_USER_HOME=Join-Path $taskShort '.tools/android-user'
-$env:GRADLE_USER_HOME=Join-Path $taskShort '.tools/gradle'
+# La caché de Gradle vive en el perfil del usuario (~/.gradle), no en el proyecto.
+$env:GRADLE_USER_HOME=Join-Path $env:USERPROFILE '.gradle'
 $env:ORG_GRADLE_PROJECT_mesaAbis='x86_64'
 $taskPubspec=Get-Content (Join-Path $taskRoot 'client/pubspec.yaml') -Raw
 if ($taskPubspec -notmatch '(?m)^version: (\d+\.\d+\.\d+)\+(\d+)') { throw 'Versión incorrecta.' }

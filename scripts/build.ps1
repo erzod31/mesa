@@ -56,7 +56,8 @@ if (!$short -or $short.Contains(' ')) {
 $flutter = Join-Path $short '.tools/flutter/bin/flutter.bat'
 if (!(Test-Path -LiteralPath $flutter)) { throw 'Prepara Flutter 3.47.7 en .tools/flutter siguiendo README.md.' }
 $env:ANDROID_HOME = Join-Path $short '.tools/android'
-$env:GRADLE_USER_HOME = Join-Path $short '.tools/gradle'
+# La caché de Gradle vive en el perfil del usuario (~/.gradle), no en el proyecto.
+$env:GRADLE_USER_HOME = Join-Path $env:USERPROFILE '.gradle'
 $env:ANDROID_USER_HOME = Join-Path $short '.tools/android-user'
 Push-Location (Join-Path $root 'client')
 try {
