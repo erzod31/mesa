@@ -41,11 +41,23 @@ void main() {
     expect(practicalMetric('1 cucharadita de sal'), '5 ml de sal (aprox.)');
     expect(practicalMetric('1–2 tbsp oil'), '15–30 ml oil (aprox.)');
     expect(practicalMetric('9 x 13 inches'), '23 × 33 cm (aprox.)');
-    expect(practicalMetric('1 cup almond flour',language:'en'), '240 ml almond flour (aprox.)');
+    expect(practicalMetric('1 cup almond flour',language:'en'), '95 g almond flour (aprox.)');
+    expect(practicalMetric('1 cup rice',language:'en'), '185 g rice (aprox.)');
+    expect(practicalMetric('1 cup oats',language:'en'), '90 g oats (aprox.)');
+    expect(practicalMetric('1 cup cocoa powder',language:'en'), '85 g cocoa powder (aprox.)');
+    expect(practicalMetric('1 cup breadcrumbs',language:'en'), '100 g breadcrumbs (aprox.)');
+    expect(practicalMetric('4 oz milk',language:'en'), '120 ml milk (aprox.)');
+    expect(practicalMetric('4 oz butter',language:'en'), '115 g butter (aprox.)');
     expect(practicalMetric('250 g harina'), '250 g harina');
     expect(practicalMetric('Una pizca de sal'), 'Una pizca de sal');
     expect(practicalMetric('1 cucharada colmada de harina'), '1 cucharada colmada de harina');
     expect(culinaryNumber(''), isNull);
+  });
+  test('metricLines converts imported US lists and leaves metric lines untouched', () {
+    expect(metricLines(['1 cup rice', '250 g harina'], language: 'en'),
+        ['185 g rice (aprox.)', '250 g harina']);
+    expect(metricLines(['2 tazas de harina'], language: 'es'),
+        ['240 g de harina (aprox.)']);
   });
   test('Scale original amounts before applying practical rounding; leave stored data untouched', () {
     final data=<String,dynamic>{'ingredients':['1 lb beef'],'language':'en'};

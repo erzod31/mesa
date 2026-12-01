@@ -117,12 +117,69 @@ String practicalMetric(
       factor = british ? 28.4 : 30;
     } else if (RegExp(r'^(?:cup|taza)').hasMatch(unit)) {
       factor = language == 'es' ? 250 : 240;
-      // Only these reviewed ingredient forms have a mass equivalent. Other cups remain volume.
+      // Reviewed mass equivalents. Other cups (liquids, rice flour excluded
+      // below) remain volume so we never invent a weight.
       if (RegExp(r'\b(flour|harina)\b').hasMatch(ingredient) &&
           !RegExp(
             r'almond|coconut|almendra|coco|rice|arroz|centeno|rye|integral|whole',
           ).hasMatch(ingredient)) {
         factor = 120;
+        target = 'g';
+      } else if (RegExp(
+        r'\b(almond flour|harina de almendra)\b',
+      ).hasMatch(ingredient)) {
+        factor = 95;
+        target = 'g';
+      } else if (RegExp(
+        r'\b(rice flour|harina de arroz)\b',
+      ).hasMatch(ingredient)) {
+        factor = 160;
+        target = 'g';
+      } else if (RegExp(
+        r'\b(rye flour|harina de centeno)\b',
+      ).hasMatch(ingredient)) {
+        factor = 100;
+        target = 'g';
+      } else if (RegExp(r'\b(coconut|coco)\b').hasMatch(ingredient) &&
+          !RegExp(r'\b(milk|leche|water|agua)\b').hasMatch(ingredient)) {
+        factor = 80;
+        target = 'g';
+      } else if (RegExp(r'\b(rice|arroz)\b').hasMatch(ingredient) &&
+          !RegExp(
+            r'\b(vinegar|milk|water|noodles|leche|vinagre|agua|fideos)\b',
+          ).hasMatch(ingredient)) {
+        factor = 185;
+        target = 'g';
+      } else if (RegExp(r'\b(oats|oatmeal|avena)\b').hasMatch(ingredient)) {
+        factor = 90;
+        target = 'g';
+      } else if (RegExp(r'\b(cocoa|cacao|cocoa powder)\b').hasMatch(ingredient)) {
+        factor = 85;
+        target = 'g';
+      } else if (RegExp(
+        r'\b(breadcrumbs|pan rallado)\b',
+      ).hasMatch(ingredient)) {
+        factor = 100;
+        target = 'g';
+      } else if (RegExp(
+        r'\b(walnuts?|pecans?|almonds?|hazelnuts?|nueces?|almendras?|avellanas?|frutos secos)\b',
+      ).hasMatch(ingredient)) {
+        factor = 120;
+        target = 'g';
+      } else if (RegExp(
+        r'\b(chocolate chips|pepitas de chocolate)\b',
+      ).hasMatch(ingredient)) {
+        factor = 170;
+        target = 'g';
+      } else if (RegExp(
+        r'\b(cornstarch|maicena|fecula)\b',
+      ).hasMatch(ingredient)) {
+        factor = 120;
+        target = 'g';
+      } else if (RegExp(
+        r'\b(honey|miel|syrup|sirope|jarabe)\b',
+      ).hasMatch(ingredient)) {
+        factor = 340;
         target = 'g';
       } else if (RegExp(r'\b(butter|mantequilla)\b').hasMatch(ingredient)) {
         factor = 225;
@@ -150,8 +207,16 @@ String practicalMetric(
       factor = 453.592;
       target = 'g';
     } else if (RegExp(r'^(?:ounce|oz|onza)').hasMatch(unit)) {
-      factor = 28.3495;
-      target = 'g';
+      // "oz" of a liquid is a fluid ounce; "oz" otherwise is weight.
+      if (RegExp(
+        r'\b(milk|leche|water|agua|juice|zumo|jugo|oil|aceite|wine|vino|broth|caldo|cream|nata|crema|vinegar|vinagre|sauce|salsa|stock|honey|miel|syrup|sirope|jarabe)\b',
+      ).hasMatch(ingredient)) {
+        factor = british ? 28.4 : 30;
+        target = 'ml';
+      } else {
+        factor = 28.3495;
+        target = 'g';
+      }
     } else if (unit.startsWith('pint')) {
       factor = british ? 570 : 480;
     } else if (unit.startsWith('quart')) {
@@ -175,6 +240,15 @@ String practicalMetric(
   });
   return changed ? '$result (aprox.)' : result;
 }
+
+/// Applies [practicalMetric] to a list of lines (used to convert on import).
+List<String> metricLines(
+  List<String> lines, {
+  String language = 'es',
+  String source = '',
+}) => lines
+    .map((line) => practicalMetric(line, language: language, source: source))
+    .toList();
 
 List<String> recipeDisplayLines(
   Map<String, dynamic> recipe,

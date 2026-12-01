@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'models.dart';
 import 'input_files.dart';
 import 'log.dart';
+import 'measurements.dart';
 import 'photos.dart';
 import 'catalogs.dart';
 import 'library.dart';
@@ -93,34 +94,50 @@ class _RecipeEditorState extends State<RecipeEditor> {
     });
   }
 
-  Map<String, dynamic> data() => {
-    ...extra,
-    'title': fields['title']!.text.trim(),
-    'ingredients': fields['ingredients']!.text
+  String get recipeLanguage =>
+      '${extra['original']?['language'] ?? extra['origin']?['language'] ?? extra['language'] ?? 'es'}';
+  String get recipeSource => '${extra['source'] ?? ''}';
+
+  Map<String, dynamic> data({bool metric = false}) {
+    final ingredients = fields['ingredients']!.text
         .split('\n')
         .map((x) => x.trim())
         .where((x) => x.isNotEmpty)
-        .toList(),
-    'steps': fields['steps']!.text
+        .toList();
+    final steps = fields['steps']!.text
         .split('\n')
         .map((x) => x.trim())
         .where((x) => x.isNotEmpty)
-        .toList(),
-    'servings': draftServings(),
-    'minutes': int.tryParse(fields['minutes']!.text) ?? 0,
-    'tags': fields['tags']!.text
-        .split(',')
-        .map((x) => x.trim())
-        .where((x) => x.isNotEmpty)
-        .toList(),
-    'notes': fields['notes']!.text.trim(),
-    'source': fields['source']!.text.trim(),
-    'image_url': image,
-    'photos': photos,
-    'category_ids': categories.toList(),
-    'catalog_ids': catalogs.toList(),
-    'rating': rating,
-  };
+        .toList();
+    return {
+      ...extra,
+      'title': fields['title']!.text.trim(),
+      'ingredients': metric
+          ? metricLines(
+              ingredients,
+              language: recipeLanguage,
+              source: recipeSource,
+            )
+          : ingredients,
+      'steps': metric
+          ? metricLines(steps, language: recipeLanguage, source: recipeSource)
+          : steps,
+      'servings': draftServings(),
+      'minutes': int.tryParse(fields['minutes']!.text) ?? 0,
+      'tags': fields['tags']!.text
+          .split(',')
+          .map((x) => x.trim())
+          .where((x) => x.isNotEmpty)
+          .toList(),
+      'notes': fields['notes']!.text.trim(),
+      'source': fields['source']!.text.trim(),
+      'image_url': image,
+      'photos': photos,
+      'category_ids': categories.toList(),
+      'catalog_ids': catalogs.toList(),
+      'rating': rating,
+    };
+  }
   double draftServings() {
     final value = double.tryParse(
       fields['servings']!.text.replaceAll(',', '.'),
@@ -440,7 +457,7 @@ class _RecipeEditorState extends State<RecipeEditor> {
                     try {
                       await widget.store.save(
                         'recipe',
-                        data(),
+                        data(metric: true),
                         id: widget.entry?.id,
                       );
                       saved = true;
@@ -754,6 +771,26 @@ Future<void> importRecipeDialog(
                             );
                           }
                         }
+                      }
+                      if (result != null) {
+                        // Convert US measurements to European units on import.
+                        final imported = result!;
+                        final language =
+                            '${imported['original']?['language'] ?? imported['origin']?['language'] ?? imported['language'] ?? 'es'}';
+                        final source = '${imported['source'] ?? ''}';
+                        result = {
+                          ...imported,
+                          'ingredients': metricLines(
+                            List<String>.from(imported['ingredients'] ?? []),
+                            language: language,
+                            source: source,
+                          ),
+                          'steps': metricLines(
+                            List<String>.from(imported['steps'] ?? []),
+                            language: language,
+                            source: source,
+                          ),
+                        };
                       }
                       manual = result == null;
                       result ??= {
