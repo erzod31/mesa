@@ -548,10 +548,9 @@ def create_app(data_dir: Path | None = None):
 
     @api.post('/v1/translation/warm',status_code=202)
     def translation_warm(background:BackgroundTasks,actor=Depends(user)):
-        from .quality_translation import available,warm_model
-        ready=available()
-        if ready:background.add_task(warm_model)
-        return {'queued':ready}
+        # Online providers need no local warm-up; OPUS stays lazy-loaded.
+        from .online_translation import available
+        return {'queued': False, 'online': available()}
 
     @api.post('/v1/import-url')
     def import_url(body: ImportUrl, actor=Depends(user)):

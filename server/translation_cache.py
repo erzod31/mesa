@@ -14,11 +14,9 @@ MAX_RESULT_BYTES=250_000
 TTL=30*86400
 
 def key(texts,source,model):
-    # A changed implementation or model manifest invalidates previous translations.
-    engine=hashlib.sha256((ROOT/'server/quality_translation.py').read_bytes()+(ROOT/'server/translation.py').read_bytes()+(ROOT/'client/assets/translation/culinary-glossary.json').read_bytes()).hexdigest()
-    try:manifest=json.loads((ROOT/'.tools/translation/translategemma.json').read_text(encoding='utf-8-sig')).get('manifest_sha256','')
-    except (OSError,ValueError):manifest=''
-    return hashlib.sha256(json.dumps([2,engine,manifest,source,model,texts],ensure_ascii=False).encode()).hexdigest()
+    # A changed implementation or provider invalidates previous translations.
+    engine=hashlib.sha256((ROOT/'server/online_translation.py').read_bytes()+(ROOT/'server/translation.py').read_bytes()+(ROOT/'client/assets/translation/culinary-glossary.json').read_bytes()).hexdigest()
+    return hashlib.sha256(json.dumps([2,engine,source,model,texts],ensure_ascii=False).encode()).hexdigest()
 
 def connect():
     PATH.parent.mkdir(parents=True,exist_ok=True)

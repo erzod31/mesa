@@ -222,8 +222,8 @@ def translate_recipe(recipe, source, *, force=False):
     result.update(language='es', title=translated[0], ingredients=translated[1:1+count],
                   steps=translated[1+count:1+count+steps], notes=original['notes'] if notes_es else translated[-1])
     result['original'] = {**original, 'language': source, **({'notes_language': 'es'} if notes_es else {})}
-    from . import quality_translation
-    backend = f'TranslateGemma {quality_translation.selected_model().split(":")[1].upper()} local' if quality_translation.available() else 'OPUS-MT / Argos local + glosario culinario'
+    from . import online_translation
+    backend = 'Traducción online + glosario culinario' if online_translation.available() else 'OPUS-MT / Argos local + glosario culinario'
     result['translation'] = {'source_language': source, 'target_language': 'es', 'engine': backend, 'revision': REVISION, 'review_required': True}
     result['notes_language'] = 'es'
     if isinstance(result.get('origin'), dict): result['origin']['modified'] = True

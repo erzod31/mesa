@@ -6,9 +6,9 @@ from server.test_api import api, recipe
 
 @pytest.fixture(autouse=True)
 def no_models_or_network(monkeypatch,tmp_path):
-    import server.quality_translation as quality
+    import server.online_translation as online
     import server.translation_cache as cache
-    monkeypatch.setattr(quality, 'available', lambda: False)
+    monkeypatch.setattr(online, 'available', lambda: False)
     monkeypatch.setattr(tr,'model_identity',lambda source,target:f'fixture-{source}-{target}')
     monkeypatch.setattr(cache,'PATH',tmp_path/'translations.sqlite')
 
@@ -52,12 +52,12 @@ def test_spelled_quantities_never_repair_changed_ambiguous_or_added_values(text)
         tr.restore_numbers('2 Eier mischen.', text, allow_words=True)
 
 
-def test_quality_engine_failure_falls_back_to_local_opus(monkeypatch):
-    import server.quality_translation as quality
-    monkeypatch.setattr(quality, 'available', lambda: True)
+def test_online_engine_failure_falls_back_to_local_opus(monkeypatch):
+    import server.online_translation as online
+    monkeypatch.setattr(online, 'available', lambda: True)
     def boom(texts, source):
-        raise ValueError('El traductor omitió una cantidad; se conserva el original.')
-    monkeypatch.setattr(quality, 'translate_texts', boom)
+        raise ValueError('El traductor online omitió una cantidad; se conserva el original.')
+    monkeypatch.setattr(online, 'translate_texts', boom)
     calls = []
     monkeypatch.setattr(tr, '_translate_local', lambda texts, source: calls.append(texts) or ['hecho'] * len(texts))
     assert tr.translate_texts(['Pain', '2 eggs'], 'en') == ['hecho', 'hecho']

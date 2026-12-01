@@ -6,14 +6,14 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from fastapi.testclient import TestClient
-from server import translation as tr,quality_translation as quality,translation_cache
+from server import translation as tr,online_translation as online,translation_cache
 from server.app import create_app
 
 
 def main():
     out=ROOT/'output/implementation-DG-0033';out.mkdir(parents=True,exist_ok=True)
-    # Explicitly select packaged OPUS, never connect to the usual Ollama worker.
-    quality.available=lambda:False
+    # Explicitly select packaged OPUS; never call an online provider in this test.
+    online.available=lambda:False
     raw=tr.translate_batch(['2 Eier mischen.'],'de')[0]
     profile=Path(tempfile.mkdtemp(prefix='translation-',dir=out))
     translation_cache.PATH=profile/'translation-cache.sqlite'

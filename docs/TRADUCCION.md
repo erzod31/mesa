@@ -32,8 +32,10 @@ Los ejemplos completos revisados proceden de las páginas públicas de pastel 1-
 
 - [ML Kit: traducción local y limitaciones de calidad](https://developers.google.com/ml-kit/language/translation): explica el uso del inglés como intermediario para otras parejas.
 - [ML Kit en Android](https://developers.google.com/ml-kit/language/translation/android): descarga de modelos y ejecución local.
-- [TranslateGemma de Google](https://huggingface.co/google/translategemma-12b-it): modelo y condiciones Gemma.
-- [TranslateGemma en Ollama y formato de entrada](https://ollama.com/library/translategemma): variante local y pauta de traducción.
+- [Azure AI Translator](https://learn.microsoft.com/azure/ai-services/translator/): API online con 2 M caracteres/mes gratuitos.
+- [Google Cloud Translation](https://cloud.google.com/translate): API online con 500 K caracteres/mes gratuitos.
+- [DeepL API](https://developers.deepl.com/): crédito único de 1 M caracteres.
+- [LibreTranslate](https://libretranslate.com/): traducción autohospedada.
 - [Informe técnico de TranslateGemma](https://arxiv.org/abs/2601.09012).
 - [CTranslate2: conversión y ejecución de modelos](https://opennmt.net/CTranslate2/conversion.html): respaldo local sin Torch durante la ejecución.
 - [Modelo francés-español de Helsinki-NLP](https://huggingface.co/Helsinki-NLP/opus-mt-fr-es).
