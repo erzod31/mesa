@@ -353,7 +353,7 @@ class _RecipeEditorState extends State<RecipeEditor> {
         child: Form(
           key: form,
           child: ListView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 48),
             children: [
               input(
                 'title',
@@ -426,113 +426,139 @@ class _RecipeEditorState extends State<RecipeEditor> {
                 leading: const Icon(Icons.photo_camera_outlined),
                 title: const Text('Fotos y lectura de texto'),
                 children: [
-                  const Text(
-                    'Añade fotos propias de tu receta. Se guardan comprimidas dentro '
-                    'de la receta y viajan con tu copia de seguridad.',
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      OutlinedButton.icon(
-                        onPressed: photos.length >= maxRecipePhotos
-                            ? null
-                            : () => addPhoto(),
-                        icon: const Icon(Icons.add_photo_alternate_outlined),
-                        label: const Text('Añadir foto'),
+                      const Text(
+                        'Añade fotos propias de tu receta. Se guardan comprimidas dentro '
+                        'de la receta y viajan con tu copia de seguridad.',
                       ),
-                      if (Platform.isAndroid)
-                        OutlinedButton.icon(
-                          onPressed: photos.length >= maxRecipePhotos
-                              ? null
-                              : () => addPhoto(camera: true),
-                          icon: const Icon(Icons.photo_camera_outlined),
-                          label: const Text('Tomar foto'),
-                        ),
-                      if (Platform.isAndroid)
-                        OutlinedButton.icon(
-                          onPressed: readingPhoto ? null : () => ocr(true),
-                          icon: const Icon(Icons.camera_alt_outlined),
-                          label: const Text('Leer texto con cámara'),
-                        ),
-                      OutlinedButton.icon(
-                        onPressed: readingPhoto ? null : () => ocr(false),
-                        icon: const Icon(Icons.document_scanner_outlined),
-                        label: Text(
-                          readingPhoto
-                              ? 'Leyendo foto…'
-                              : 'Leer texto de una foto',
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: photos.length >= maxRecipePhotos
+                                  ? null
+                                  : () => addPhoto(),
+                              icon: const Icon(
+                                Icons.add_photo_alternate_outlined,
+                              ),
+                              label: const Text('Añadir foto'),
+                            ),
+                            if (Platform.isAndroid)
+                              OutlinedButton.icon(
+                                onPressed: photos.length >= maxRecipePhotos
+                                    ? null
+                                    : () => addPhoto(camera: true),
+                                icon: const Icon(Icons.photo_camera_outlined),
+                                label: const Text('Tomar foto'),
+                              ),
+                            if (Platform.isAndroid)
+                              OutlinedButton.icon(
+                                onPressed: readingPhoto ? null : () => ocr(true),
+                                icon: const Icon(Icons.camera_alt_outlined),
+                                label: const Text('Leer texto con cámara'),
+                              ),
+                            OutlinedButton.icon(
+                              onPressed: readingPhoto ? null : () => ocr(false),
+                              icon: const Icon(Icons.document_scanner_outlined),
+                              label: Text(
+                                readingPhoto
+                                    ? 'Leyendo foto…'
+                                    : 'Leer texto de una foto',
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               ExpansionTile(
                 leading: const Icon(Icons.category_outlined),
                 title: const Text('Organizar y valorar'),
                 children: [
-                  input(
-                    'tags',
-                    'Etiquetas separadas por comas',
-                    hint: 'Rápidas, En familia',
-                  ),
-                  GroupPicker(
-                    store: widget.store,
-                    type: 'category',
-                    selected: categories,
-                    onChanged: (v) {
-                      setState(() => categories = v);
-                      persistDraft();
-                    },
-                  ),
-                  GroupPicker(
-                    store: widget.store,
-                    type: 'catalog',
-                    selected: catalogs,
-                    onChanged: (v) {
-                      setState(() => catalogs = v);
-                      persistDraft();
-                    },
-                  ),
-                  label('Valoración familiar'),
-                  Wrap(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (var i = 1; i <= 5; i++)
-                        IconButton(
-                          tooltip: '$i estrellas',
-                          onPressed: () {
-                            setState(() => rating = rating == i ? 0 : i);
-                            persistDraft();
-                          },
-                          icon: Icon(
-                            i <= rating ? Icons.star : Icons.star_outline,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
+                      input(
+                        'tags',
+                        'Etiquetas separadas por comas',
+                        hint: 'Rápidas, En familia',
+                      ),
+                      GroupPicker(
+                        store: widget.store,
+                        type: 'category',
+                        selected: categories,
+                        onChanged: (v) {
+                          setState(() => categories = v);
+                          persistDraft();
+                        },
+                      ),
+                      GroupPicker(
+                        store: widget.store,
+                        type: 'catalog',
+                        selected: catalogs,
+                        onChanged: (v) {
+                          setState(() => catalogs = v);
+                          persistDraft();
+                        },
+                      ),
+                      label('Valoración familiar'),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Wrap(
+                          children: [
+                            for (var i = 1; i <= 5; i++)
+                              IconButton(
+                                tooltip: '$i estrellas',
+                                onPressed: () {
+                                  setState(() => rating = rating == i ? 0 : i);
+                                  persistDraft();
+                                },
+                                icon: Icon(
+                                  i <= rating ? Icons.star : Icons.star_outline,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.primary,
+                                ),
+                              ),
+                          ],
                         ),
+                      ),
                     ],
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               ExpansionTile(
                 leading: const Icon(Icons.notes_outlined),
                 title: const Text('Notas y fuente'),
                 maintainState: true,
                 children: [
-                  input('notes', 'Notas y texto original', lines: 3),
-                  input(
-                    'source',
-                    'Fuente o procedencia',
-                    hint: 'Receta de la abuela, libro, cuaderno…',
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 40),
-                    child: Text(
-                      '¿Tienes la receta en un mensaje? Pega el texto en las notas y ordénala cuando quieras.',
-                      style: TextStyle(fontSize: 13),
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      input('notes', 'Notas y texto original', lines: 3),
+                      input(
+                        'source',
+                        'Fuente o procedencia',
+                        hint: 'Receta de la abuela, libro, cuaderno…',
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          '¿Tienes la receta en un mensaje? Pega el texto en las notas y ordénala cuando quieras.',
+                          style: TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

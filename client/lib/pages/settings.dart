@@ -108,7 +108,7 @@ class SettingsPage extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         ExpansionTile(
           leading: const Icon(Icons.inventory_2_outlined),
           title: const Text('Guardar y recuperar'),
@@ -157,7 +157,7 @@ class SettingsPage extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         ExpansionTile(
           leading: const Icon(Icons.palette_outlined),
           title: const Text('Apariencia y ejemplos'),
@@ -179,7 +179,7 @@ class SettingsPage extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         ExpansionTile(
           leading: const Icon(Icons.timer_outlined),
           title: const Text('Temporizadores'),
@@ -193,7 +193,7 @@ class SettingsPage extends StatelessWidget {
             TimerList(timers: timers),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         const ExpansionTile(
           leading: Icon(Icons.info_outline_rounded),
           title: Text('Acerca de Mesa'),

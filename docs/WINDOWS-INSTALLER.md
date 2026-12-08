@@ -1,6 +1,6 @@
 # Mesa para Windows
 
-Windows 2.0.1+48 incluye instalador x64 por usuario, cliente Flutter, servidor
+Windows 2.0.2+49 incluye instalador x64 por usuario, cliente Flutter, servidor
 familiar, Python privado y bibliotecas nativas. Incluye Indra OCR y sus modelos
 CPU para leer recetas en papel desde una foto, sin descargas al reconocerlas.
 No necesita Python, Node, Flutter ni Visual Studio instalados. Véase

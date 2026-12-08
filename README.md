@@ -1,4 +1,4 @@
-# Mesa 2.0.1 (código 48) · Recetario personal
+# Mesa 2.0.2 (código 49) · Recetario personal
 
 Mesa es ahora un **recetario personal**: solo tus recetas, con tus fotos, tu
 lista de compra, tu menú semanal y tus temporizadores. Ya no incluye catálogos

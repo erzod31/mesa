@@ -275,12 +275,22 @@ class MesaApp extends StatelessWidget {
       expansionTileTheme: ExpansionTileThemeData(
         backgroundColor: colors.surface,
         collapsedBackgroundColor: colors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        iconColor: colors.onSurfaceVariant,
+        collapsedIconColor: colors.onSurfaceVariant,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(
+            color: colors.outlineVariant.withValues(alpha: .4),
+          ),
+        ),
         collapsedShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
+          side: BorderSide(
+            color: colors.outlineVariant.withValues(alpha: .4),
+          ),
         ),
         tilePadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-        childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
+        childrenPadding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colors.surface,
