@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import 'brand_paths.dart';
 import 'design.dart';
@@ -44,23 +44,27 @@ class MesaWordmark extends StatelessWidget {
   final double iconSize, textSize;
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Mesa · recetas para compartir',
+    label: 'Mesa · recetario personal',
     child: ExcludeSemantics(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          MesaBrandMark(size: iconSize),
-          const SizedBox(width: 12),
-          Text(
-            'mesa',
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              letterSpacing: -1,
-              fontSize: textSize,
-              height: 1.1,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            MesaBrandMark(size: iconSize),
+            const SizedBox(width: 12),
+            Text(
+              'mesa',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1,
+                fontSize: textSize,
+                height: 1.1,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
@@ -115,7 +119,7 @@ class MesaLaunchPage extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'La cocina que compartes',
+                'Tu recetario de casa',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,

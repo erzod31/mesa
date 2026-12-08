@@ -76,7 +76,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('mesa').hitTestable(), findsOneWidget);
         expect(
-          find.text('La cocina que compartes').hitTestable(),
+          find.text('Tu recetario de casa').hitTestable(),
           findsOneWidget,
         );
         expect(find.byType(LinearProgressIndicator), findsNothing);

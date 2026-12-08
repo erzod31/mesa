@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -24,12 +24,16 @@ class RecipeLibrary extends StatefulWidget {
     required this.onEdit,
     required this.wide,
     this.timers,
+    this.selectedId,
+    this.selectedKey,
   });
   final Cookbook store;
   final ValueChanged<Entry> onOpen;
   final EditRecipe onEdit;
   final bool wide;
   final KitchenTimers? timers;
+  final String? selectedId;
+  final GlobalKey? selectedKey;
   @override
   State<RecipeLibrary> createState() => _RecipeLibraryState();
 }
@@ -414,6 +418,10 @@ class _RecipeLibraryState extends State<RecipeLibrary> {
                                           5,
                                 ),
                             itemBuilder: (c, i) => RecipeCard(
+                              key: visible[i].id == widget.selectedId &&
+                                      widget.selectedKey != null
+                                  ? widget.selectedKey
+                                  : ValueKey('recipe:${visible[i].id}'),
                               entry: visible[i],
                               favorite: s.favorite(visible[i].id),
                               onFavorite: () => s.toggleFavorite(visible[i]),

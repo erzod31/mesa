@@ -35,67 +35,78 @@ class _WeekPageState extends State<WeekPage> {
           title: 'Menú semanal',
           subtitle: 'Organiza lo que vais a cocinar',
         ),
-        Row(
-          children: [
-            IconButton(
-              tooltip: 'Semana anterior',
-              onPressed: () => setState(
-                () => monday = monday.subtract(const Duration(days: 7)),
+        Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: 'Semana anterior',
+                onPressed: () => setState(
+                  () => monday = monday.subtract(const Duration(days: 7)),
+                ),
+                icon: const Icon(Icons.chevron_left),
               ),
-              icon: const Icon(Icons.chevron_left),
-            ),
-            Expanded(
-              child: Text(
-                '${monday.day}/${monday.month} – ${monday.add(const Duration(days: 6)).day}/${monday.add(const Duration(days: 6)).month}/${monday.year}',
-                textAlign: TextAlign.center,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  '${monday.day}/${monday.month} – ${monday.add(const Duration(days: 6)).day}/${monday.add(const Duration(days: 6)).month}/${monday.year}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
               ),
-            ),
-            IconButton(
-              tooltip: 'Semana siguiente',
-              onPressed: () =>
-                  setState(() => monday = monday.add(const Duration(days: 7))),
-              icon: const Icon(Icons.chevron_right),
-            ),
-          ],
+              IconButton(
+                tooltip: 'Semana siguiente',
+                onPressed: () => setState(
+                  () => monday = monday.add(const Duration(days: 7)),
+                ),
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
         ),
+        const SizedBox(height: 8),
         if (s.editable)
-          OutlinedButton.icon(
-            onPressed: () => guard(context, () async {
-              var count = 0;
-              for (final meal
-                  in s
-                      .of('meal')
-                      .where(
-                        (e) =>
-                            e.data['date'].compareTo(dayKey(monday)) >= 0 &&
-                            e.data['date'].compareTo(
-                                  dayKey(monday.add(const Duration(days: 6))),
-                                ) <=
-                                0,
-                      )) {
-                final recipe = s.get(meal.data['recipe_id'] ?? '');
-                if (recipe != null && !recipe.deleted) {
-                  await addIngredients(
-                    s,
-                    recipe,
-                    (meal.data['servings'] as num? ??
-                            recipe.data['servings'] ??
-                            4)
-                        .toDouble(),
-                    'meal:${meal.id}',
-                  );
-                  count++;
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () => guard(context, () async {
+                var count = 0;
+                for (final meal
+                    in s
+                        .of('meal')
+                        .where(
+                          (e) =>
+                              e.data['date'].compareTo(dayKey(monday)) >= 0 &&
+                              e.data['date'].compareTo(
+                                    dayKey(
+                                      monday.add(const Duration(days: 6)),
+                                    ),
+                                  ) <=
+                                  0,
+                        )) {
+                  final recipe = s.get(meal.data['recipe_id'] ?? '');
+                  if (recipe != null && !recipe.deleted) {
+                    await addIngredients(
+                      s,
+                      recipe,
+                      (meal.data['servings'] as num? ??
+                              recipe.data['servings'] ??
+                              4)
+                          .toDouble(),
+                      'meal:${meal.id}',
+                    );
+                    count++;
+                  }
                 }
-              }
-              if (context.mounted) {
-                message(
-                  context,
-                  'Ingredientes de $count platos añadidos. Los repetidos se conservan como líneas separadas.',
-                );
-              }
-            }),
-            icon: const Icon(Icons.shopping_bag_outlined),
-            label: const Text('Añadir semana a la compra'),
+                if (context.mounted) {
+                  message(
+                    context,
+                    'Ingredientes de $count platos añadidos. Los repetidos se conservan como líneas separadas.',
+                  );
+                }
+              }),
+              icon: const Icon(Icons.shopping_bag_outlined),
+              label: const Text('Añadir semana a la compra'),
+            ),
           ),
         for (var i = 0; i < 7; i++)
           Card(

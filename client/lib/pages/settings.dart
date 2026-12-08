@@ -33,17 +33,20 @@ class SettingsPage extends StatelessWidget {
         if (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.windows) ...[
           label('Aplicación'),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => AppUpdatePage(
-                  client: s.client,
-                  beforeClose: s.flushForAppUpdate,
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => AppUpdatePage(
+                    client: s.client,
+                    beforeClose: s.flushForAppUpdate,
+                  ),
                 ),
               ),
+              icon: const Icon(Icons.system_update_alt),
+              label: const Text('Actualizar Mesa'),
             ),
-            icon: const Icon(Icons.system_update_alt),
-            label: const Text('Actualizar Mesa'),
           ),
           const Text('Busca nuevas versiones de Mesa para este dispositivo.'),
         ],
@@ -166,10 +169,13 @@ class SettingsPage extends StatelessWidget {
               onChanged: (v) => s.preference('dark', v.toString()),
             ),
             if (s.editable)
-              TextButton.icon(
-                onPressed: onExample,
-                icon: const Icon(Icons.restaurant_menu),
-                label: const Text('Añadir tres recetas de ejemplo'),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: onExample,
+                  icon: const Icon(Icons.restaurant_menu),
+                  label: const Text('Añadir tres recetas de ejemplo'),
+                ),
               ),
           ],
         ),

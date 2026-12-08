@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -354,6 +354,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   String? selected;
   bool recipeExpanded = false;
   final libraryKey = GlobalKey();
+  final selectedCardKey = GlobalKey();
   Cookbook get s => widget.store;
   void selectPage(int value) => setState(() {
     visitedPages.add(value);
@@ -482,6 +483,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void open(Entry entry, bool wide) {
     if (wide) {
       setState(() => selected = entry.id);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = selectedCardKey.currentContext;
+        if (target != null) {
+          Scrollable.ensureVisible(
+            target,
+            alignment: .35,
+            duration: const Duration(milliseconds: 220),
+          );
+        }
+      });
     } else {
       Navigator.push(
         context,
@@ -514,6 +525,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     s.status.startsWith('No se pudo') ||
                     s.status.startsWith('Acceso caducado') ||
                     s.status.startsWith('Perfil de lectura')));
+        final reconnecting =
+            s.status.startsWith('Acceso caducado') ||
+            s.status.startsWith('Sin conexión') ||
+            s.status.startsWith('No se pudo actualizar');
         final destinations = const [
           NavigationDestination(
             icon: Icon(Icons.menu_book_outlined),
@@ -698,45 +713,128 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                         if (syncNeedsAttention)
                           Padding(
                             padding: EdgeInsets.fromLTRB(
-                              wide ? 32 : 20,
-                              wide ? 26 : 8,
-                              wide ? 32 : 20,
-                              12,
+                              wide ? 32 : 16,
+                              wide ? 20 : 8,
+                              wide ? 32 : 16,
+                              10,
                             ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    s.pending > 0
-                                        ? '${s.status} · ${s.pending} pendientes'
-                                        : s.status,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant,
-                                    ),
-                                    maxLines: 2,
+                            child: Material(
+                              color: Theme.of(context).colorScheme.surface,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                                side: BorderSide(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.outlineVariant.withValues(
+                                    alpha: .5,
                                   ),
                                 ),
-                                if (wide)
-                                  IconButton(
-                                    tooltip: 'Actualizar',
-                                    onPressed: s.syncing
-                                        ? null
-                                        : () => s.sync(),
-                                    icon: const Icon(Icons.sync),
-                                  ),
-                                if (s.conflicts.isNotEmpty)
-                                  TextButton.icon(
-                                    onPressed: () =>
-                                        conflictsDialog(context, s),
-                                    icon: const Icon(Icons.compare_arrows),
-                                    label: Text(
-                                      '${s.conflicts.length} por revisar',
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  14,
+                                  8,
+                                  8,
+                                  8,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      reconnecting
+                                          ? Icons.cloud_off_outlined
+                                          : Icons.info_outline,
+                                      size: 20,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
                                     ),
-                                  ),
-                              ],
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            s.pending > 0
+                                                ? '${s.status} · ${s.pending} pendientes'
+                                                : s.status,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              height: 1.4,
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurface,
+                                            ),
+                                          ),
+                                          if (reconnecting ||
+                                              s.conflicts.isNotEmpty)
+                                            Wrap(
+                                              spacing: 4,
+                                              children: [
+                                                if (reconnecting)
+                                                  TextButton.icon(
+                                                    style: TextButton.styleFrom(
+                                                      minimumSize: const Size(
+                                                        0,
+                                                        36,
+                                                      ),
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 8,
+                                                          ),
+                                                    ),
+                                                    onPressed: () =>
+                                                        connectDialog(context, s),
+                                                    icon: const Icon(
+                                                      Icons.link,
+                                                      size: 18,
+                                                    ),
+                                                    label: const Text(
+                                                      'Revisar conexión',
+                                                    ),
+                                                  ),
+                                                if (s.conflicts.isNotEmpty)
+                                                  TextButton.icon(
+                                                    style: TextButton.styleFrom(
+                                                      minimumSize: const Size(
+                                                        0,
+                                                        36,
+                                                      ),
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 8,
+                                                          ),
+                                                    ),
+                                                    onPressed: () =>
+                                                        conflictsDialog(
+                                                          context,
+                                                          s,
+                                                        ),
+                                                    icon: const Icon(
+                                                      Icons.compare_arrows,
+                                                      size: 18,
+                                                    ),
+                                                    label: Text(
+                                                      '${s.conflicts.length} por revisar',
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (wide)
+                                      IconButton(
+                                        tooltip: 'Actualizar',
+                                        onPressed: s.syncing
+                                            ? null
+                                            : () => s.sync(),
+                                        icon: const Icon(Icons.sync),
+                                      ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         Expanded(
@@ -790,6 +888,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       onOpen: (e) => open(e, wide),
       onEdit: edit,
       wide: wide,
+      selectedId: selected,
+      selectedKey: selectedCardKey,
     );
     if (wide &&
         selected != null &&
@@ -891,11 +991,14 @@ class RecipeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final image = coverImage(entry.data);
-    final tint = [
-      const Color(0xFFE6EAD8),
-      const Color(0xFFF0DFC8),
-      const Color(0xFFDDE9E6),
-    ][entry.title.length % 3];
+    final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tint = (dark
+        ? const [Color(0xFF233A2F), Color(0xFF3B2C22), Color(0xFF203531)]
+        : const [Color(0xFFE6EAD8), Color(0xFFF0DFC8), Color(0xFFDDE9E6)])[entry
+            .title
+            .length %
+        3];
     return MesaInteractiveCard(
       onTap: onTap,
       child: Column(
@@ -914,7 +1017,9 @@ class RecipeCard extends StatelessWidget {
                       child: Icon(
                         Icons.restaurant_menu,
                         size: 52,
-                        color: green.withValues(alpha: .7),
+                        color: dark
+                            ? colors.primary.withValues(alpha: .85)
+                            : green.withValues(alpha: .7),
                       ),
                     ),
                   ),
@@ -971,9 +1076,16 @@ class RecipeCard extends StatelessWidget {
                       style: const TextStyle(fontSize: 12),
                     ),
                     if ((entry.data['rating'] as int? ?? 0) > 0)
-                      Text(
-                        '★ ${entry.data['rating']}/5 · tu valoración',
-                        style: const TextStyle(fontSize: 12),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.star, size: 14),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${entry.data['rating']}/5 · tu valoración',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ],
                       ),
                   ],
                 ),

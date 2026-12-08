@@ -345,10 +345,13 @@ class _RecipeViewState extends State<RecipeView> {
                               children: [
                                 Text(missingQuantities(e.data).join(', ')),
                                 if (s.editable)
-                                  TextButton(
-                                    onPressed: widget.onEdit,
-                                    child: const Text(
-                                      'Completar cantidades',
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton(
+                                      onPressed: widget.onEdit,
+                                      child: const Text(
+                                        'Completar cantidades',
+                                      ),
                                     ),
                                   ),
                               ],

@@ -76,15 +76,16 @@ class _RecipeEditorState extends State<RecipeEditor> {
       'source',
     ]) {
       final raw = value[key];
-      fields[key] = TextEditingController(
-        text: raw is List
-            ? raw.join(key == 'tags' ? ', ' : '\n')
-            : '${raw ?? (key == 'servings'
-                      ? 4
-                      : key == 'minutes'
-                      ? ''
-                      : '')}',
-      );
+      final text = raw is List
+          ? raw.join(key == 'tags' ? ', ' : '\n')
+          : key == 'servings' && raw is num && raw == raw.roundToDouble()
+          ? '${raw.toInt()}'
+          : '${raw ?? (key == 'servings'
+                    ? 4
+                    : key == 'minutes'
+                    ? ''
+                    : '')}';
+      fields[key] = TextEditingController(text: text);
       fields[key]!.addListener(persistDraft);
     }
     fields['ingredients']!.addListener(() {
@@ -422,7 +423,7 @@ class _RecipeEditorState extends State<RecipeEditor> {
                 ],
               ),
               ExpansionTile(
-                tilePadding: EdgeInsets.zero,
+                leading: const Icon(Icons.photo_camera_outlined),
                 title: const Text('Fotos y lectura de texto'),
                 children: [
                   const Text(
@@ -467,8 +468,9 @@ class _RecipeEditorState extends State<RecipeEditor> {
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
               ExpansionTile(
-                tilePadding: EdgeInsets.zero,
+                leading: const Icon(Icons.category_outlined),
                 title: const Text('Organizar y valorar'),
                 children: [
                   input(
@@ -513,15 +515,18 @@ class _RecipeEditorState extends State<RecipeEditor> {
                   ),
                 ],
               ),
-              if (extra['origin'] is Map)
-                const SizedBox.shrink(),
+              const SizedBox(height: 12),
               ExpansionTile(
-                tilePadding: EdgeInsets.zero,
+                leading: const Icon(Icons.notes_outlined),
                 title: const Text('Notas y fuente'),
                 maintainState: true,
                 children: [
                   input('notes', 'Notas y texto original', lines: 3),
-                  input('source', 'Origen o enlace'),
+                  input(
+                    'source',
+                    'Fuente o procedencia',
+                    hint: 'Receta de la abuela, libro, cuaderno…',
+                  ),
                   const Padding(
                     padding: EdgeInsets.only(bottom: 40),
                     child: Text(

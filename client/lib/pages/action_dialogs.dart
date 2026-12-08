@@ -45,8 +45,10 @@ Future<void> connectDialog(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'Activa Tailscale en el teléfono y usa la dirección HTTPS y el código que te entregue el administrador.',
+                Text(
+                  Platform.isWindows
+                      ? 'Usa la dirección del servidor y el código de invitación, o carga el archivo de conexión del ordenador.'
+                      : 'Activa Tailscale en el teléfono y usa la dirección HTTPS y el código que te entregue el administrador.',
                 ),
                 const SizedBox(height: 18),
                 TextField(
