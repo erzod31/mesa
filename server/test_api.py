@@ -4,7 +4,6 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from server.app import create_app
-from server.importer import extract_recipe
 
 
 @pytest.fixture
@@ -98,10 +97,16 @@ def test_generation_and_validation(api):
     assert send(api, data=recipe() | {'image': 'not-base64'}).status_code == 422
 
 
-def test_import_graph_sections_and_no_network(api):
-    value = {'@graph': [{'@type': ['Recipe'], 'name': 'Sopa', 'recipeYield': '4 raciones', 'recipeIngredient': ['1 l de agua'], 'recipeInstructions': [{'@type': 'HowToSection', 'itemListElement': [{'text': 'Hervir.'}]}]}]}
-    assert extract_recipe('<script type="application/ld+json">' + json.dumps(value) + '</script>')['steps'] == ['Hervir.']
-    assert api.post('/v1/import', json={'text': 'https://127.0.0.1/private'}).status_code == 422
+def test_recipe_photos_are_local_base64_and_external_urls_are_dropped(api):
+    photo = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+    data = recipe() | {'photos': [{'image': photo, 'caption': 'Paso'}], 'cover': 0,
+                       'image_url': 'https://example.org/externa.jpg'}
+    saved = send(api, data=data).json()['results'][0]['entity']['data']
+    assert saved['photos'] == [{'image': photo, 'caption': 'Paso'}]
+    assert saved['cover'] == 0 and 'image_url' not in saved
+    assert send(api, eid='r2', oid='op2', data=recipe() | {'photos': [{'url': 'https://example.org/a.jpg'}]}).status_code == 422
+    assert send(api, eid='r3', oid='op3', data=recipe() | {'photos': [{'image': photo}] * 9}).status_code == 422
+    assert send(api, eid='r4', oid='op4', data=recipe() | {'cover': 1}).status_code == 422
 
 
 def test_batch_rolls_back_on_invalid_record(api):
@@ -121,8 +126,7 @@ def test_collections_and_recipe_membership_sync_and_rename(api):
     assert not next(e for e in api.get('/v1/snapshot').json()['entities'] if e['id'] == 'r2')['deleted']
 
 
-def test_invalid_collection_rating_and_attribution_are_rejected(api):
+def test_invalid_collection_and_rating_are_rejected(api):
     assert send(api, kind='collection', data={'title': '', 'type': 'catalog'}).status_code == 422
     assert send(api, kind='collection', data={'title': 'Test', 'type': 'unknown'}).status_code == 422
     assert send(api, data=recipe() | {'rating': 6}).status_code == 422
-    assert send(api, data=recipe() | {'origin': {'license': 'CC'}}).status_code == 422

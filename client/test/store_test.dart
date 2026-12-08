@@ -4,8 +4,6 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mesa/models.dart';
@@ -118,33 +116,6 @@ Future<Cookbook> open({Family? family}) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('Android uses private PC translation first and can retransate an existing Spanish recipe', () async {
-    debugDefaultTargetPlatformOverride=TargetPlatform.android;
-    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
-    final value={...recipe('Dolor'),'language':'es','original':{...recipe('Bread'),'language':'en','notes':''},'translation':{'target_language':'es'}};
-    var nativeCalls=0;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('mesa/native'),(call)async {nativeCalls++;throw StateError('Private server should be used first');});
-    addTearDown(()=>TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('mesa/native'),null));
-    final store=Cookbook(LocalDb(NativeDatabase.memory()),client:MockClient((req)async {
-      final body=jsonDecode(req.body);expect(body['source'],'en');expect(body['force'],true);
-      return http.Response(jsonEncode({...value,'title':'Pan'}),200,headers:{'content-type':'application/json'});
-    }));
-    await store.load(readSecrets:false);await store.preference('url','http://127.0.0.1:8765');store.token='test-token';
-    final translated=await store.translateImportedRecipe(value,force:true);
-    expect(translated['title'],'Pan');expect(nativeCalls,0);store.dispose();
-  });
-  test('Android can translate locally when the private PC is disconnected', () async {
-    debugDefaultTargetPlatformOverride=TargetPlatform.android;
-    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('mesa/native'),(call)async {
-      expect(call.method,'translateRecipeTexts');return (call.arguments['texts'] as List).map((t)=>(t as String).replaceAll('Bread','Pan').replaceAll('eggs','huevos').replaceAll('Mix','Mezcla')).toList();
-    });
-    addTearDown(()=>TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('mesa/native'),null));
-    final store=Cookbook(LocalDb(NativeDatabase.memory()),client:MockClient((req)async=>throw http.ClientException('PC disconnected')));
-    await store.load(readSecrets:false);await store.preference('url','http://127.0.0.1:8765');store.token='test-token';
-    final translated=await store.translateImportedRecipe({...recipe('Bread'),'ingredients':['2 eggs'],'steps':['Mix.'],'language':'en'});
-    expect(translated['title'],'Pan');expect(translated['ingredients'],['2 huevos']);store.dispose();
-  });
   test(
     'Database file retains recipes and queue after closing and reopening',
     () async {

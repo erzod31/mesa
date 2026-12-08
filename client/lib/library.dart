@@ -1,9 +1,7 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'discover.dart';
-export 'discover.dart';
 import 'design.dart';
 import 'brand.dart';
 import 'models.dart';
@@ -25,14 +23,12 @@ class RecipeLibrary extends StatefulWidget {
     required this.onOpen,
     required this.onEdit,
     required this.wide,
-    this.onDiscoveryChanged,
     this.timers,
   });
   final Cookbook store;
   final ValueChanged<Entry> onOpen;
   final EditRecipe onEdit;
   final bool wide;
-  final ValueChanged<bool>? onDiscoveryChanged;
   final KitchenTimers? timers;
   @override
   State<RecipeLibrary> createState() => _RecipeLibraryState();
@@ -43,12 +39,8 @@ class _RecipeLibraryState extends State<RecipeLibrary> {
   String query = '', sort = 'title';
   String? category, catalog, tag;
   int? maxMinutes;
-  bool favorites = false, explore = false, compact = false;
+  bool favorites = false, compact = false;
   Cookbook get s => widget.store;
-  void showDiscovery(bool value) {
-    setState(() => explore = value);
-    widget.onDiscoveryChanged?.call(value);
-  }
 
   @override
   void dispose() {
@@ -109,11 +101,11 @@ class _RecipeLibraryState extends State<RecipeLibrary> {
                   DropdownButtonFormField<String>(
                     initialValue: nextCatalog,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Catálogo'),
+                    decoration: const InputDecoration(labelText: 'Colección'),
                     items: [
                       const DropdownMenuItem<String>(
                         value: null,
-                        child: Text('Todos los catálogos'),
+                        child: Text('Todas las colecciones'),
                       ),
                       for (final g in catalogs)
                         DropdownMenuItem(value: g.id, child: Text(g.title)),
@@ -177,7 +169,7 @@ class _RecipeLibraryState extends State<RecipeLibrary> {
                       organizeDialog(context, s);
                     },
                     icon: const Icon(Icons.folder_outlined),
-                    label: const Text('Organizar categorías y catálogos'),
+                    label: const Text('Organizar categorías y colecciones'),
                   ),
                 ],
               ),
@@ -254,116 +246,8 @@ class _RecipeLibraryState extends State<RecipeLibrary> {
     final padding = widget.wide ? MesaSpace.page : MesaSpace.card;
     return Column(
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            padding,
-            widget.wide ? 24 : 8,
-            padding,
-            16,
-          ),
-          child: LayoutBuilder(
-            builder: (context, bounds) {
-              if (bounds.maxWidth < 330 ||
-                  MediaQuery.textScalerOf(context).scale(14) > 18) {
-                return Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Mi recetario'),
-                      selected: !explore,
-                      onSelected: (_) => showDiscovery(false),
-                    ),
-                    ChoiceChip(
-                      label: const Text('Descubrir'),
-                      selected: explore,
-                      onSelected: (_) => showDiscovery(true),
-                    ),
-                  ],
-                );
-              }
-              final colors = Theme.of(context).colorScheme;
-              return Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(32),
-                ),
-                child: Row(
-                  children: [
-                    for (final discovering in [false, true])
-                      Expanded(
-                        child: Semantics(
-                          selected: explore == discovering,
-                          button: true,
-                          child: AnimatedContainer(
-                            duration: MesaMotion.duration(context),
-                            decoration: BoxDecoration(
-                              color: explore == discovering
-                                  ? colors.primaryContainer
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(28),
-                            ),
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(28),
-                                onTap: () => showDiscovery(discovering),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 14,
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        discovering
-                                            ? Icons.explore_outlined
-                                            : Icons.menu_book_outlined,
-                                        size: 20,
-                                        color: explore == discovering
-                                            ? colors.primary
-                                            : colors.onSurfaceVariant,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Flexible(
-                                        child: Text(
-                                          discovering
-                                              ? 'Descubrir'
-                                              : 'Mi recetario',
-                                          style: TextStyle(
-                                            fontWeight: explore == discovering
-                                                ? FontWeight.w700
-                                                : FontWeight.w500,
-                                            color: explore == discovering
-                                                ? colors.primary
-                                                : colors.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
         Expanded(
-          child: explore
-              ? DiscoverRecipes(
-                  store: s,
-                  onEdit: widget.onEdit,
-                  timers: widget.timers,
-                )
-              : CustomScrollView(
+          child: CustomScrollView(
                   slivers: [
                     SliverPadding(
                       padding: EdgeInsets.symmetric(horizontal: padding),
@@ -465,7 +349,7 @@ class _RecipeLibraryState extends State<RecipeLibrary> {
                                 ? 'Tu cocina empieza aquí'
                                 : 'No hay recetas con esos filtros',
                             text: all.isEmpty
-                                ? 'Guarda una receta familiar o descubre\nlos catálogos abiertos.'
+                                ? 'Crea tu primera receta personal\ncon texto y fotos propias.'
                                 : 'Prueba otro ingrediente o limpia los filtros.',
                           ),
                         ),
@@ -545,5 +429,3 @@ class _RecipeLibraryState extends State<RecipeLibrary> {
     );
   }
 }
-
-// Discovery has one country filter and federates all licensed catalogues.

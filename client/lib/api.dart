@@ -32,7 +32,7 @@ class MesaApi {
     final base = target ?? _url();
     if (base.isEmpty) {
       throw Exception(
-        'Conecta el ordenador con Mesa para consultar o importar esta fuente.',
+        'Conecta el ordenador con Mesa para sincronizar tu recetario.',
       );
     }
     final retryable = method == 'GET' || path == '/v1/push';
@@ -54,16 +54,7 @@ class MesaApi {
         final streamed = await client
             .send(req)
             .timeout(
-              responseTimeout ??
-                  Duration(
-                    seconds: path == '/v1/translate-recipe'
-                        ? 180
-                        : path == '/v1/import-url'
-                        ? 35
-                        : path.startsWith('/v1/catalog/')
-                        ? 35
-                        : 20,
-                  ),
+              responseTimeout ?? const Duration(seconds: 20),
             );
         final bytes = <int>[];
         await for (final chunk in streamed.stream.timeout(
@@ -98,7 +89,7 @@ class MesaApi {
         await Future<void>.delayed(Duration(milliseconds: 400 * (attempt + 1)));
       }
     }
-    if (res == null) throw Exception('No se pudo recibir la receta.');
+    if (res == null) throw Exception('No se pudo contactar con el recetario.');
     dynamic value;
     try {
       value = jsonDecode(res.body);

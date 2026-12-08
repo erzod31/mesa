@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import 'brand_paths.dart';
 import 'design.dart';
@@ -82,7 +82,7 @@ class MesaLaunchApp extends StatelessWidget {
     );
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Mesa · Recetario familiar',
+      title: 'Mesa · Recetario personal',
       themeMode: ThemeMode.system,
       theme: theme(Brightness.light),
       darkTheme: theme(Brightness.dark),

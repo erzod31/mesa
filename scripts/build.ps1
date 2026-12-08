@@ -81,12 +81,6 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'La compilación Windows falló.' }
     New-Item -ItemType Directory -Force -Path (Join-Path $root 'dist/Mesa-Windows') | Out-Null
     Copy-Item -Path 'build/windows/x64/runner/Release/*' -Destination (Join-Path $root 'dist/Mesa-Windows') -Recurse -Force
-    # Copying a release over an older installation must also retire old assets.
-    foreach ($name in @('sabores-andantes.json','agro-arracacha.json','agro-caribe.json')) {
-      $retired = [IO.Path]::GetFullPath((Join-Path $root "dist/Mesa-Windows/data/flutter_assets/assets/catalogs/$name"))
-      if (!$retired.StartsWith([IO.Path]::GetFullPath($root) + [IO.Path]::DirectorySeparatorChar)) { throw 'Recurso fuera del proyecto.' }
-      if (Test-Path -LiteralPath $retired) { Remove-Item -LiteralPath $retired }
-    }
     Invoke-Native { & (Join-Path $root '.venv/Scripts/python.exe') (Join-Path $root 'scripts/build_windows_installer.py') --client-dir (Join-Path $root 'client/build/windows/x64/runner/Release') }
     if ($LASTEXITCODE -ne 0) { throw 'Falta un instalador Windows utilizable; no se continúa la entrega.' }
   }

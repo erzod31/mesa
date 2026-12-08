@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -14,10 +15,7 @@ import 'input_files.dart';
 import 'log.dart';
 import 'measurements.dart';
 import 'photos.dart';
-import 'catalogs.dart';
-import 'library.dart';
 import 'store.dart';
-import 'dialogs.dart';
 import 'organization_widgets.dart';
 import 'ui.dart' show label, guard, message;
 
@@ -38,7 +36,7 @@ class RecipeEditor extends StatefulWidget {
 class _RecipeEditorState extends State<RecipeEditor> {
   final fields = <String, TextEditingController>{};
   final form = GlobalKey<FormState>();
-  String image = '';
+  int cover = 0;
   List<Map<String, dynamic>> photos = [];
   bool loadingPhotos = false;
   Map<String, dynamic> extra = {};
@@ -60,9 +58,9 @@ class _RecipeEditorState extends State<RecipeEditor> {
         logDiagnostic('Borrador dañado ignorado ($draftKey)', error);
       }
     }
-    value = onlineRecipeData(Map<String, dynamic>.from(value));
-    image = coverImage(value);
+    value = cleanRecipeData(Map<String, dynamic>.from(value));
     photos = recipePhotos(value);
+    cover = coverIndex(value) < 0 ? 0 : coverIndex(value);
     extra = Map<String, dynamic>.from(value);
     categories = Set<String>.from(value['category_ids'] ?? []);
     catalogs = Set<String>.from(value['catalog_ids'] ?? []);
@@ -131,8 +129,8 @@ class _RecipeEditorState extends State<RecipeEditor> {
           .toList(),
       'notes': fields['notes']!.text.trim(),
       'source': fields['source']!.text.trim(),
-      'image_url': image,
       'photos': photos,
+      if (photos.isNotEmpty) 'cover': cover.clamp(0, photos.length - 1),
       'category_ids': categories.toList(),
       'catalog_ids': catalogs.toList(),
       'rating': rating,
@@ -218,164 +216,39 @@ class _RecipeEditorState extends State<RecipeEditor> {
           ),
         ),
       );
-  Future<void> photo() => guard(context, () async {
-    final field = TextEditingController();
-    String? error;
-    final url = await showDialog<String>(
-      context: context,
-      builder: (c) => ManagedDialogBuilder(
-        controllers: [field],
-        builder: (c, update) => AlertDialog(
-          title: const Text('Añadir foto por enlace'),
-          content: TextField(
-            controller: field,
-            keyboardType: TextInputType.url,
-            decoration: InputDecoration(
-              labelText: 'URL de la foto (https://)',
-              helperText: 'Se consulta en línea; no se guarda una copia.',
-              errorText: error,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final value = field.text.trim();
-                if (!onlinePhotoUrl(value)) {
-                  update(
-                    () => error = 'Usa un enlace HTTPS público a una imagen.',
-                  );
-                } else {
-                  Navigator.pop(c, value);
-                }
-              },
-              child: const Text('Añadir'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (url == null || !mounted) return;
+
+  Future<void> addPhoto({bool camera = false}) => guard(context, () async {
+    if (photos.length >= maxRecipePhotos) {
+      throw Exception('Puedes guardar hasta $maxRecipePhotos fotos por receta.');
+    }
+    final XFile? picked;
+    try {
+      picked = await ImagePicker().pickImage(
+        source: camera ? ImageSource.camera : ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 82,
+      );
+    } on PlatformException catch (error) {
+      throw Exception(
+        camera
+            ? 'No se pudo abrir la cámara: ${error.message ?? error.code}'
+            : 'No se pudo abrir la galería: ${error.message ?? error.code}',
+      );
+    }
+    if (picked == null) return;
+    final raw = await picked.readAsBytes();
+    if (raw.isEmpty || raw.length > 12000000) {
+      throw Exception('La foto no es válida o supera 12 MB.');
+    }
+    final encoded = encodeRecipePhoto(raw);
+    if (!mounted) return;
     setState(() {
-      if (!photos.any((p) => p['url'] == url)) {
-        photos.add({'url': url, 'caption': 'Foto de la receta'});
-      }
-      if (image.isEmpty) image = url;
+      photos.add({'image': encoded, 'caption': ''});
+      if (photos.length == 1) cover = 0;
     });
     persistDraft();
   });
-
-  Future<void> reloadPhotos() => guard(context, () async {
-    setState(() => loadingPhotos = true);
-    try {
-      Map<String, dynamic> source;
-      final origin = extra['origin'];
-      if (origin is Map &&
-          catalogSources.any((s) => s.id == origin['provider'])) {
-        source =
-            await CatalogApi(
-              widget.store.client,
-              externalDetail:
-                  widget.store.url.isEmpty || widget.store.token.isEmpty
-                  ? null
-                  : (provider, url) async => Map<String, dynamic>.from(
-                      await widget.store.request(
-                        'POST',
-                        '/v1/import-url',
-                        body: {'provider': provider, 'url': url},
-                      ),
-                    ),
-            ).detail(
-              CatalogItem(
-                id: origin['id'],
-                title: fields['title']!.text,
-                provider: origin['provider'],
-              ),
-            );
-      } else {
-        if (widget.store.url.isEmpty) {
-          throw Exception(
-            'Conecta el servidor familiar para recuperar fotos de este enlace.',
-          );
-        }
-        source = Map<String, dynamic>.from(
-          await widget.store.request(
-            'POST',
-            '/v1/import-url',
-            body: {'url': fields['source']!.text},
-          ),
-        );
-      }
-      if (!mounted) {
-        return;
-      }
-      final additions = recipePhotos(source);
-      setState(() {
-        for (final photo in additions) {
-          final index = photos.indexWhere(
-            (p) =>
-                (photo['source'] ?? '').isNotEmpty &&
-                p['source'] == photo['source'] &&
-                (p['url'] == photo['url'] && p['caption'] == photo['caption'] ||
-                    (origin is Map && origin['provider'] == 'wiki-es')),
-          );
-          if (index < 0) {
-            photos.add(photo);
-          } else {
-            photos[index] = photo;
-          }
-        }
-      });
-      persistDraft();
-      message(
-        context,
-        additions.isEmpty
-            ? 'Esta fuente no incluye fotos del plato.'
-            : 'Enlaces actualizados. Guarda para conservar los cambios.',
-      );
-    } finally {
-      if (mounted) {
-        setState(() => loadingPhotos = false);
-      }
-    }
-  });
-  Future<void> findQuantities() async {
-    await showDialog(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        child: SizedBox(
-          width: 760,
-          height: 650,
-          child: DiscoverRecipes(
-            store: widget.store,
-            initialQuery: fields['title']!.text,
-            saveLabel: 'Usar ingredientes y raciones',
-            onEdit: ({entry, initial}) async {
-              if (initial == null || !mounted) {
-                return;
-              }
-              fields['ingredients']!.text = (initial['ingredients'] as List)
-                  .join('\n');
-              fields['servings']!.text = '${initial['servings']}';
-              fields['notes']!.text =
-                  '${fields['notes']!.text}\n\nIngredientes y raciones adaptados desde: ${initial['source']}\n${initial['origin']['attribution']} · ${initial['origin']['license']}\n${initial['origin']['license_url']}\nRevisa que estas cantidades sean compatibles con los pasos de esta receta.'
-                      .trim();
-              setState(() {
-                extra['ingredient_origin'] = initial['origin'];
-              });
-              persistDraft();
-              if (dialogContext.mounted) {
-                Navigator.pop(dialogContext);
-              }
-            },
-          ),
-        ),
-      ),
-    );
-  }
 
   Future<void> ocr(bool camera) => guard(context, () async {
     if (readingPhoto) return;
@@ -488,15 +361,18 @@ class _RecipeEditorState extends State<RecipeEditor> {
               ),
               PhotoGallery(
                 photos: photos,
+                cover: cover,
                 onCover: (i) {
-                  setState(() => image = photos[i]['url'] ?? '');
+                  setState(() => cover = i);
                   persistDraft();
                 },
                 onRemove: (i) {
                   setState(() {
-                    final removed = photos.removeAt(i);
-                    if (removed['url'] == image) {
-                      image = '';
+                    photos.removeAt(i);
+                    if (photos.isEmpty) {
+                      cover = 0;
+                    } else if (cover >= photos.length) {
+                      cover = photos.length - 1;
                     }
                   });
                   persistDraft();
@@ -511,11 +387,6 @@ class _RecipeEditorState extends State<RecipeEditor> {
                       children: [
                         Text(
                           'Cantidades por revisar: ${missingQuantities(data()).join(', ')}',
-                        ),
-                        TextButton.icon(
-                          onPressed: findQuantities,
-                          icon: const Icon(Icons.search),
-                          label: const Text('Buscar receta con cantidades'),
                         ),
                       ],
                     ),
@@ -555,18 +426,28 @@ class _RecipeEditorState extends State<RecipeEditor> {
                 title: const Text('Fotos y lectura de texto'),
                 children: [
                   const Text(
-                    'Indra OCR lee la foto en tu ordenador de Mesa. Necesita conexión; '
-                    'no guarda la imagen. Revisa el texto y las cantidades antes de usarlos.',
+                    'Añade fotos propias de tu receta. Se guardan comprimidas dentro '
+                    'de la receta y viajan con tu copia de seguridad.',
                   ),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
                       OutlinedButton.icon(
-                        onPressed: photo,
+                        onPressed: photos.length >= maxRecipePhotos
+                            ? null
+                            : () => addPhoto(),
                         icon: const Icon(Icons.add_photo_alternate_outlined),
-                        label: const Text('Añadir enlace de foto'),
+                        label: const Text('Añadir foto'),
                       ),
+                      if (Platform.isAndroid)
+                        OutlinedButton.icon(
+                          onPressed: photos.length >= maxRecipePhotos
+                              ? null
+                              : () => addPhoto(camera: true),
+                          icon: const Icon(Icons.photo_camera_outlined),
+                          label: const Text('Tomar foto'),
+                        ),
                       if (Platform.isAndroid)
                         OutlinedButton.icon(
                           onPressed: readingPhoto ? null : () => ocr(true),
@@ -582,17 +463,6 @@ class _RecipeEditorState extends State<RecipeEditor> {
                               : 'Leer texto de una foto',
                         ),
                       ),
-                      if (extra['origin'] is Map ||
-                          fields['source']!.text.startsWith('https://'))
-                        OutlinedButton.icon(
-                          onPressed: loadingPhotos ? null : reloadPhotos,
-                          icon: const Icon(Icons.refresh),
-                          label: Text(
-                            loadingPhotos
-                                ? 'Consultando enlaces…'
-                                : 'Actualizar enlaces de fotos',
-                          ),
-                        ),
                     ],
                   ),
                 ],
@@ -644,15 +514,10 @@ class _RecipeEditorState extends State<RecipeEditor> {
                 ],
               ),
               if (extra['origin'] is Map)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    '${extra['origin']['attribution']} · ${extra['origin']['license']}\nAdaptación del texto original. La atribución se conserva al guardar.',
-                  ),
-                ),
+                const SizedBox.shrink(),
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
-                title: const Text('Notas y origen'),
+                title: const Text('Notas y fuente'),
                 maintainState: true,
                 children: [
                   input('notes', 'Notas y texto original', lines: 3),
@@ -674,174 +539,25 @@ class _RecipeEditorState extends State<RecipeEditor> {
   );
 }
 
-Future<void> importRecipeDialog(
-  BuildContext context,
-  Cookbook s,
-  Future<void> Function(Map<String, dynamic>) edit,
-) async {
-  final text = TextEditingController();
-  String? error;
-  bool busy = false;
-  Map<String, dynamic>? result;
-  bool manual = false;
-  await showDialog(
-    context: context,
-    builder: (context) => ManagedDialogBuilder(
-      controllers: [text],
-      builder: (context, set) => AlertDialog(
-        title: const Text('Importar receta'),
-        content: SizedBox(
-          width: 600,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Pega un enlace, texto o datos de una receta. Podrás revisarlo antes de guardar.',
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: text,
-                minLines: 5,
-                maxLines: 10,
-                decoration: const InputDecoration(
-                  labelText: 'Enlace o contenido',
-                ),
-              ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: busy ? null : () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: busy
-                ? null
-                : () async {
-                    if (text.text.trim().isEmpty) return;
-                    set(() => busy = true);
-                    final value = text.text.trim();
-                    try {
-                      if (value.startsWith('https://')) {
-                        try {
-                          result = await CatalogApi(s.client).importUrl(value);
-                        } catch (_) {
-                          result = null;
-                        }
-                      }
-                      if (result == null && s.url.isNotEmpty) {
-                        try {
-                          result = Map<String, dynamic>.from(
-                            await s.request(
-                              'POST',
-                              value.startsWith('https://') ||
-                                      value.startsWith('http://')
-                                  ? '/v1/import-url'
-                                  : '/v1/import',
-                              body:
-                                  value.startsWith('https://') ||
-                                      value.startsWith('http://')
-                                  ? {'url': value}
-                                  : {'text': value},
-                            ),
-                          );
-                        } catch (_) {
-                          result = null;
-                        }
-                      }
-                      if (result != null) {
-                        try {
-                          result = await s.translateImportedRecipe(result!);
-                        } catch (_) {
-                          if (context.mounted) {
-                            message(
-                              context,
-                              'Se conserva el original. Puedes reintentar la traducción desde la receta.',
-                            );
-                          }
-                        }
-                      }
-                      if (result != null) {
-                        // Convert US measurements to European units on import.
-                        final imported = result!;
-                        final language =
-                            '${imported['original']?['language'] ?? imported['origin']?['language'] ?? imported['language'] ?? 'es'}';
-                        final source = '${imported['source'] ?? ''}';
-                        result = {
-                          ...imported,
-                          'ingredients': metricLines(
-                            List<String>.from(imported['ingredients'] ?? []),
-                            language: language,
-                            source: source,
-                          ),
-                          'steps': metricLines(
-                            List<String>.from(imported['steps'] ?? []),
-                            language: language,
-                            source: source,
-                          ),
-                        };
-                      }
-                      manual = result == null;
-                      result ??= {
-                        'title': value.startsWith('http')
-                            ? 'Receta de un enlace'
-                            : value
-                                  .split('\n')
-                                  .first
-                                  .substring(
-                                    0,
-                                    value
-                                        .split('\n')
-                                        .first
-                                        .length
-                                        .clamp(0, 100),
-                                  ),
-                        'ingredients': <String>[],
-                        'steps': <String>[],
-                        'tags': <String>[],
-                        'servings': 4,
-                        'minutes': 0,
-                        'source': value.startsWith('http') ? value : '',
-                        'notes': value,
-                        'image': '',
-                      };
-                      if (context.mounted &&
-                          ModalRoute.of(context)?.isCurrent == true) {
-                        Navigator.pop(context);
-                      }
-                    } catch (e) {
-                      if (context.mounted) {
-                        set(() {
-                          error = '$e';
-                          busy = false;
-                        });
-                      }
-                    }
-                  },
-            child: Text(busy ? 'Preparando…' : 'Revisar receta'),
-          ),
-        ],
-      ),
-    ),
-  );
-  if (result != null && context.mounted) {
-    if (manual) {
-      message(
-        context,
-        'Contenido conservado como borrador. Revisa y completa ingredientes y pasos.',
-      );
-    }
-    await edit(result!);
+
+/// Resizes and re-encodes a picked image as JPEG data suitable for syncing.
+String encodeRecipePhoto(Uint8List raw) {
+  final decoded = img.decodeImage(raw);
+  if (decoded == null) throw Exception('La imagen no es válida.');
+  var value = img.bakeOrientation(decoded);
+  const maxSide = 1600;
+  if (value.width > maxSide || value.height > maxSide) {
+    final landscape = value.width >= value.height;
+    value = img.copyResize(
+      value,
+      width: landscape ? maxSide : null,
+      height: landscape ? null : maxSide,
+      interpolation: img.Interpolation.average,
+    );
   }
+  for (final quality in const [82, 72, 62, 52, 42]) {
+    final bytes = img.encodeJpg(value, quality: quality);
+    if (bytes.length <= maxPhotoBytes) return base64Encode(bytes);
+  }
+  throw Exception('La foto sigue siendo demasiado grande; usa otra imagen.');
 }

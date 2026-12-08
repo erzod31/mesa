@@ -23,91 +23,6 @@ class RecipeView extends StatefulWidget {
 }
 
 class _RecipeViewState extends State<RecipeView> {
-  @override
-  void initState() {
-    super.initState();
-    widget.store.addListener(updateReadingTranslation);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      updateReadingTranslation();
-      recoverSourcePhotos();
-    });
-  }
-
-  RecipeOpening? readingTranslation;
-  String? readingInput;
-  void translationChanged() {
-    if (mounted) setState(() {});
-  }
-
-  void updateReadingTranslation() {
-    if (!mounted) return;
-    final recipe = widget.store.get(widget.id);
-    final input = recipe == null || recipe.deleted
-        ? null
-        : jsonEncode(recipe.data);
-    if (input == readingInput) return;
-    readingTranslation?.removeListener(translationChanged);
-    readingTranslation?.dispose();
-    readingTranslation = null;
-    readingInput = input;
-    if (recipe != null &&
-        !recipe.deleted &&
-        recipeLanguage(recipe.data) != 'es' &&
-        canTranslateRecipe(recipe.data)) {
-      // Translate the reading view; edits and family data remain unchanged until explicitly applied.
-      readingTranslation = RecipeOpening(
-        cached: recipe.copyData(),
-        requireCachedPhoto: false,
-        loadDetail: (_) async => recipe.copyData(),
-        remember: (_) async {},
-        translate: (value, {bool force = false}) =>
-            widget.store.translateImportedRecipe(value, force: force),
-      );
-      readingTranslation!.addListener(translationChanged);
-      unawaited(readingTranslation!.start());
-    }
-    translationChanged();
-  }
-
-  Future<void> recoverSourcePhotos() async {
-    final store = widget.store;
-    final initial = store.get(widget.id);
-    if (!store.editable ||
-        initial == null ||
-        recipePhotos(initial.data).isNotEmpty) {
-      return;
-    }
-    final origin = initial.data['origin'];
-    if (origin is! Map || origin['provider'] != 'wiki-es') {
-      return;
-    }
-    try {
-      final result = await CatalogApi(store.client).detail(
-        CatalogItem(
-          id: origin['id'],
-          title: initial.title,
-          provider: 'wiki-es',
-        ),
-      );
-      if (!mounted) {
-        return;
-      }
-      final current = store.get(widget.id);
-      if (current == null ||
-          current.deleted ||
-          recipePhotos(current.data).isNotEmpty ||
-          current.data['origin']?['id'] != origin['id']) {
-        return;
-      }
-      await store.save('recipe', {
-        ...current.copyData(),
-        'photos': result['photos'] ?? [],
-      }, id: current.id);
-    } catch (_) {
-      /* Preserve the recipe; the editor provides an explicit retry. */
-    }
-  }
-
   double? portions;
   bool originalMeasures = false;
   final scroll = ScrollController();
@@ -117,18 +32,7 @@ class _RecipeViewState extends State<RecipeView> {
   @override
   void didUpdateWidget(covariant RecipeView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.store != widget.store) {
-      oldWidget.store.removeListener(updateReadingTranslation);
-      widget.store.addListener(updateReadingTranslation);
-    }
     if (oldWidget.id != widget.id || oldWidget.store != widget.store) {
-      readingInput = null;
-      readingTranslation?.removeListener(translationChanged);
-      readingTranslation?.dispose();
-      readingTranslation = null;
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => updateReadingTranslation(),
-      );
       portions = null;
       originalMeasures = false;
       prepared.clear();
@@ -138,9 +42,6 @@ class _RecipeViewState extends State<RecipeView> {
 
   @override
   void dispose() {
-    widget.store.removeListener(updateReadingTranslation);
-    readingTranslation?.removeListener(translationChanged);
-    readingTranslation?.dispose();
     scroll.dispose();
     super.dispose();
   }
@@ -167,12 +68,7 @@ class _RecipeViewState extends State<RecipeView> {
           text: 'Puedes recuperarla desde Mi espacio.',
         );
       }
-      final translated = readingInput == jsonEncode(stored.data)
-          ? readingTranslation?.data
-          : null;
-      final e = translated == null
-          ? stored
-          : Entry(stored.id, stored.kind, stored.revision, translated);
+      final e = stored;
       final s = widget.store;
       final base = (e.data['servings'] as num? ?? 4).toDouble();
       final n = portions ?? base;
@@ -407,7 +303,7 @@ class _RecipeViewState extends State<RecipeView> {
                               if (widget.onExpand != null)
                                 IconButton(
                                   tooltip: widget.expanded
-                                      ? 'Volver al catálogo'
+                                      ? 'Volver al recetario'
                                       : 'Ampliar receta',
                                   onPressed: widget.onExpand,
                                   icon: Icon(
@@ -434,27 +330,12 @@ class _RecipeViewState extends State<RecipeView> {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          PhotoGallery(photos: recipePhotos(e.data)),
-                          if (readingTranslation?.translating == true) ...[
-                            const Text('Traduciendo al español…'),
-                            const LinearProgressIndicator(),
-                          ],
-                          if (readingTranslation?.translationFailure !=
-                              null) ...[
-                            const Text(
-                              'No se pudo traducir. Se muestra el original.',
-                            ),
-                            TextButton(
-                              onPressed: readingTranslation!.retryTranslation,
-                              child: const Text('Reintentar traducción'),
-                            ),
-                            ExpansionTile(
-                              title: const Text('Detalle del problema'),
-                              children: [
-                                Text(readingTranslation!.translationFailure!),
-                              ],
-                            ),
-                          ],
+                          PhotoGallery(
+                            photos: recipePhotos(e.data),
+                            cover: coverIndex(e.data) < 0
+                                ? 0
+                                : coverIndex(e.data),
+                          ),
                           const SizedBox(height: 16),
                           if (missingQuantities(e.data).isNotEmpty) ...[
                             const SizedBox(height: 24),
@@ -467,7 +348,7 @@ class _RecipeViewState extends State<RecipeView> {
                                   TextButton(
                                     onPressed: widget.onEdit,
                                     child: const Text(
-                                      'Completar cantidades o recuperar fotos',
+                                      'Completar cantidades',
                                     ),
                                   ),
                               ],
@@ -512,30 +393,6 @@ class _RecipeViewState extends State<RecipeView> {
                             originalMeasures: originalMeasures,
                             onMeasuresChanged: (value) =>
                                 setState(() => originalMeasures = value),
-                            translationAction:
-                                s.editable &&
-                                    canTranslateRecipe(e.data) &&
-                                    readingTranslation?.translating != true
-                                ? RecipeTranslationAction(
-                                    data: e.data,
-                                    translate: () => s.translateImportedRecipe(
-                                      e.copyData(),
-                                      force: true,
-                                    ),
-                                    apply: (value) async {
-                                      final current = s.get(e.id);
-                                      if (current == null ||
-                                          current.deleted ||
-                                          jsonEncode(current.data) !=
-                                              jsonEncode(stored.data)) {
-                                        throw Exception(
-                                          'La receta cambió mientras se traducía. Vuelve a abrirla antes de aplicar el resultado.',
-                                        );
-                                      }
-                                      await s.save('recipe', value, id: e.id);
-                                    },
-                                  )
-                                : null,
                           ),
                           const SizedBox(height: 24),
                         ],

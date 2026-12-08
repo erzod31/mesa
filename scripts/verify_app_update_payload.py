@@ -87,7 +87,7 @@ def main():
     subprocess.run([str(extracted/'Mesa.exe'),'--isolated-profile',str(profile),'--self-test','--report',str(report)],env=env,check=True,timeout=120)
     backend=json.loads(report.read_text(encoding='utf-8'))
     assert backend['version']==app_version and backend['saveRead'] and backend['ocr']['engine']=='indra-ocr'
-    passed('packaged_recipe_translation_and_ocr',backend)
+    passed('packaged_recipe_and_ocr',backend)
     launch_file=lab/'launch.json'
     launch_command=[str(extracted/'Mesa.exe'),'--isolated-profile',str(profile)]
     if args.verify_restart_queue:

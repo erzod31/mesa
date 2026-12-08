@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Literal
 import base64
 import getpass
-import http.client
 import asyncio
 import io
 import json
@@ -20,14 +19,12 @@ import subprocess
 import time
 import uuid
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Query, BackgroundTasks
-from fastapi.responses import Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.concurrency import run_in_threadpool
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, field_validator
-from .online_photos import online_recipe_data, online_photo_tree, online_photo_url, photo_url_resolves_public
 
 MAX_BODY = 12_000_000
 DATA = Path(os.environ.get('RECETARIO_DATA', Path(__file__).resolve().parents[1] / 'data'))
@@ -62,20 +59,6 @@ class Invite(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     role: Literal['editor', 'reader'] = 'editor'
 
-class TranslateRecipe(BaseModel):
-    recipe: dict
-    source: str = Field(min_length=2,max_length=20)
-    force: bool = False
-
-    @field_validator('source')
-    @classmethod
-    def translation_language(cls,value):
-        language=value.lower().replace('_','-').split('-')[0]
-        if language not in {'en','fr','it','de','pt'}:
-            raise ValueError('Idioma no compatible. Mesa traduce inglés, francés, italiano, alemán y portugués al español; se conserva el original.')
-        return language
-
-
 class Pair(BaseModel):
     code: str = Field(min_length=6, max_length=100)
     name: str = Field(min_length=1, max_length=80)
@@ -103,23 +86,6 @@ class Push(BaseModel):
     operations: list[Operation] = Field(max_length=25)
 
 
-class ImportText(BaseModel):
-    text: str = Field(min_length=1, max_length=500_000)
-
-
-class ImportUrl(BaseModel):
-    url: str = Field(min_length=1, max_length=4000)
-    provider: str = Field(default='', max_length=80)
-    skip_photos: list[str] = Field(default_factory=list, max_length=500)
-
-    @field_validator('skip_photos')
-    @classmethod
-    def skip_photo_lengths(cls, values):
-        if any(len(x)>10000 for x in values):
-            raise ValueError('Referencia de foto demasiado larga.')
-        return values
-
-
 def validate_data(kind, data):
     if kind == 'recipe':
         if not isinstance(data.get('title'), str) or not data['title'].strip() or len(data['title']) > 250:
@@ -128,21 +94,6 @@ def validate_data(kind, data):
             value = data.get(field, [])
             if not isinstance(value, list) or len(value) > 500 or any(not isinstance(x, str) or len(x) > 10000 for x in value):
                 raise HTTPException(422, 'Formato de receta incorrecto: ' + field)
-        origin = data.get('origin')
-        if origin is not None and (not isinstance(origin, dict) or
-                any(not isinstance(origin.get(k), str) or len(origin[k]) > 4000 for k in
-                    ('provider', 'id', 'attribution', 'license', 'license_url', 'url', 'language'))):
-            raise HTTPException(422, 'Atribución incorrecta.')
-        original = data.get('original')
-        if original is not None:
-            if (not isinstance(original,dict) or not isinstance(original.get('language'),str) or
-                not isinstance(original.get('title'),str) or len(original['title'])>250 or
-                not isinstance(original.get('notes'),str) or len(original['notes'])>120000 or
-                any(not isinstance(original.get(k),list) or len(original[k])>500 or any(not isinstance(v,str) or len(v)>10000 for v in original[k]) for k in ('ingredients','steps'))):
-                raise HTTPException(422,'El texto original de la traducción no es válido.')
-        translation = data.get('translation')
-        if translation is not None and (not isinstance(translation,dict) or any(not isinstance(translation.get(k),str) or len(translation[k])>100 for k in ('source_language','target_language','engine'))):
-            raise HTTPException(422,'Los datos de traducción no son válidos.')
         servings = data.get('servings', 4)
         if isinstance(servings, bool) or not isinstance(servings, (int, float)) or not 0 < servings <= 10000:
             raise HTTPException(422, 'Raciones incorrectas.')
@@ -159,8 +110,6 @@ def validate_data(kind, data):
         image = data.get('image', '')
         if not isinstance(image, str):
             raise HTTPException(422, 'Datos de foto incorrectos.')
-        if data.get('image_url') is not None and not online_photo_url(data['image_url']):
-            raise HTTPException(422, 'Enlace de portada incorrecto.')
         if image:
             try:
                 raw = base64.b64decode(image, validate=True)
@@ -173,24 +122,26 @@ def validate_data(kind, data):
             except (ValueError, UnidentifiedImageError, OSError, Image.DecompressionBombError):
                 raise HTTPException(422, 'La foto no es válida o es demasiado grande.')
         photos = data.get('photos', [])
-        if not isinstance(photos, list) or len(photos) > 500:
-            raise HTTPException(422, 'Galería incorrecta.')
+        if not isinstance(photos, list) or len(photos) > 8:
+            raise HTTPException(422, 'La galería admite hasta 8 fotos.')
         for item in photos:
-            if not isinstance(item, dict) or any(not isinstance(v, str) or len(v) > (800_000 if k == 'image' else 10_000) for k, v in item.items()):
-                raise HTTPException(422, 'Datos de foto incorrectos.')
-            if item.get('url') and not online_photo_url(item['url']):
-                raise HTTPException(422, 'La foto necesita un enlace HTTPS público.')
-            if item.get('image'):
-                try:
-                    raw = base64.b64decode(item['image'], validate=True)
-                    if len(raw) > 600_000:
+            if (not isinstance(item, dict) or not isinstance(item.get('image'), str) or not item['image'] or
+                    any(not isinstance(v, str) or len(v) > (800_000 if k == 'image' else 10_000) for k, v in item.items())):
+                raise HTTPException(422, 'Cada foto de la galería necesita su imagen local.')
+            try:
+                raw = base64.b64decode(item['image'], validate=True)
+                if len(raw) > 600_000:
+                    raise ValueError()
+                with Image.open(io.BytesIO(raw)) as photo:
+                    if photo.width * photo.height > 4_000_000:
                         raise ValueError()
-                    with Image.open(io.BytesIO(raw)) as photo:
-                        if photo.width * photo.height > 4_000_000:
-                            raise ValueError()
-                        photo.verify()
-                except (ValueError, UnidentifiedImageError, OSError, Image.DecompressionBombError):
-                    raise HTTPException(422, 'Una foto de la galería no es válida.')
+                    photo.verify()
+            except (ValueError, UnidentifiedImageError, OSError, Image.DecompressionBombError):
+                raise HTTPException(422, 'Una foto de la galería no es válida.')
+        if 'cover' in data:
+            cover = data['cover']
+            if isinstance(cover, bool) or not isinstance(cover, int) or not 0 <= cover < len(photos):
+                raise HTTPException(422, 'Portada de la galería incorrecta.')
     elif kind == 'collection':
         if data.get('type') not in ('category', 'catalog') or not isinstance(data.get('title'), str) or not data['title'].strip() or len(data['title']) > 80:
             raise HTTPException(422, 'La categoría o catálogo necesita un nombre de hasta 80 caracteres.')
@@ -217,6 +168,33 @@ def validate_data(kind, data):
         servings = data.get('servings', 4)
         if isinstance(servings, bool) or not isinstance(servings, (int, float)) or not math.isfinite(servings) or not 0 < servings <= 10000:
             raise HTTPException(422, 'Raciones del menú incorrectas.')
+
+
+def sanitize_recipe(payload):
+    """Drop inherited external references and keep a valid local photo cover.
+
+    Legacy records may still carry an ``image_url`` or gallery entries that only
+    held a remote URL. Photos now belong to the recipe as base64 data, so those
+    entries and an out-of-range ``cover`` are discarded. External URLs are never
+    fetched or validated here.
+    """
+    if not isinstance(payload, dict):
+        return payload
+    clean = dict(payload)
+    clean.pop('image_url', None)
+    photos = clean.get('photos')
+    if isinstance(photos, list):
+        clean['photos'] = [photo for photo in photos
+                           if isinstance(photo, dict) and isinstance(photo.get('image'), str) and photo['image']]
+    cover = clean.get('cover')
+    if isinstance(cover, str) and cover.isdigit():
+        cover = int(cover)
+    if (isinstance(cover, bool) or not isinstance(cover, int) or not isinstance(clean.get('photos'), list)
+            or not 0 <= cover < len(clean['photos'])):
+        clean.pop('cover', None)
+    else:
+        clean['cover'] = cover
+    return clean
 
 
 def create_app(data_dir: Path | None = None):
@@ -258,31 +236,6 @@ def create_app(data_dir: Path | None = None):
         # Reapplied on every startup so an older file also gets tightened.
         restrict_file_permissions(root / 'desktop-connection.json')
 
-        # Keep receipt fingerprints immutable so older clients can retry.
-        if not con.execute("SELECT 1 FROM meta WHERE key='online-photos-v1'").fetchone():
-            changed = []
-            for row in con.execute("SELECT * FROM entities WHERE kind='recipe'").fetchall():
-                old = json.loads(row['data'])
-                clean = online_recipe_data(old)
-                if clean != old:
-                    con.execute('UPDATE entities SET data=? WHERE id=?',
-                                (json.dumps(clean, ensure_ascii=False), row['id']))
-                    changed.append(dict(row) | {'data': json.dumps(clean, ensure_ascii=False)})
-            for table, column in [('changes', 'entity'), ('history', 'snapshot'),
-                                  ('operations', 'result')]:
-                for row in con.execute(f'SELECT rowid AS migration_rowid,{column} FROM {table}').fetchall():
-                    old = json.loads(row[column])
-                    clean = online_photo_tree(old)
-                    if clean != old:
-                        con.execute(f'UPDATE {table} SET {column}=? WHERE rowid=?',
-                                    (json.dumps(clean, ensure_ascii=False), row['migration_rowid']))
-            for row in changed:
-                value = {k: row[k] for k in ('id', 'kind', 'revision', 'updated', 'author')}
-                value.update(data=json.loads(row['data']), deleted=bool(row['deleted']))
-                con.execute('INSERT INTO changes(entity) VALUES (?)',
-                            (json.dumps(value, ensure_ascii=False),))
-            con.execute('INSERT INTO meta VALUES (?,?)', ('online-photos-v1', 'true'))
-
     def make_backup():
         target = root / 'backups'
         target.mkdir(exist_ok=True)
@@ -315,7 +268,6 @@ def create_app(data_dir: Path | None = None):
     api.add_middleware(GZipMiddleware, minimum_size=1200, compresslevel=4)
     api.state.db = db
     api.state.root = root
-    api.state.rate_limits = {}
 
     @api.middleware('http')
     async def limit_body(request: Request, call_next):
@@ -350,17 +302,6 @@ def create_app(data_dir: Path | None = None):
             raise HTTPException(403, 'Solo el administrador puede realizar esta acción.')
         return actor
 
-    def rate_limited(actor, bucket, limit, window):
-        # Outbound-fetch endpoints can make the server download arbitrary URLs;
-        # cap bursts per authenticated client without external dependencies.
-        key = (actor['id'], bucket)
-        now = time.monotonic()
-        stamps = api.state.rate_limits.setdefault(key, [])
-        stamps[:] = [t for t in stamps if now - t < window]
-        if len(stamps) >= limit:
-            raise HTTPException(429, 'Demasiadas consultas seguidas. Espera un momento y reintenta.')
-        stamps.append(now)
-
     def entity(row):
         return {'id': row['id'], 'kind': row['kind'], 'revision': row['revision'], 'data': json.loads(row['data']), 'deleted': bool(row['deleted']), 'updated': row['updated'], 'author': row['author']}
 
@@ -369,7 +310,7 @@ def create_app(data_dir: Path | None = None):
 
     @api.get('/health')
     def health():
-        return {'status': 'ok', 'product': 'mesa', 'version': '0.7.0', 'protocol': 1, 'capabilities': ['collections', 'recipe-attribution', 'photo-gallery', 'publisher-catalogs', 'remote-photos', 'local-translation', 'paginated-snapshot', 'retranslate-original', 'translation-warmup', 'persistent-translation-cache', 'indra-ocr']}
+        return {'status': 'ok', 'product': 'mesa', 'version': '0.7.0', 'protocol': 1, 'capabilities': ['collections', 'photo-gallery', 'paginated-snapshot', 'indra-ocr']}
 
     @api.post('/v1/ocr')
     async def ocr_photo(request: Request, actor=Depends(user)):
@@ -511,7 +452,7 @@ def create_app(data_dir: Path | None = None):
                     payload = json.loads(current['data']) | op.data if check else op.data
                     validate_data(op.kind, payload)
                     if op.kind == 'recipe':
-                        payload = online_recipe_data(payload)
+                        payload = sanitize_recipe(payload)
                     value = {'id': op.entity_id, 'kind': op.kind, 'revision': revision + 1, 'data': payload, 'deleted': op.deleted if not check else False, 'updated': stamp(), 'author': actor['name']}
                     encoded = json.dumps(value, ensure_ascii=False)
                     if current:
@@ -527,111 +468,6 @@ def create_app(data_dir: Path | None = None):
     def history(eid: str, actor=Depends(user)):
         with db() as con:
             return [{'entity': json.loads(x['snapshot']), 'at': x['at'], 'author': x['author']} for x in con.execute('SELECT * FROM history WHERE entity_id=? ORDER BY seq DESC LIMIT 25', (eid,))]
-
-    @api.post('/v1/import')
-    def import_recipe(body: ImportText, actor=Depends(user)):
-        # Parse supplied structured data only. Never fetch arbitrary URLs on the private server.
-        from .importer import extract_recipe
-        try:
-            return extract_recipe(body.text)
-        except ValueError as exc:
-            raise HTTPException(422, str(exc))
-
-    @api.post('/v1/translate-recipe')
-    def translate(body: TranslateRecipe, actor=Depends(user)):
-        validate_data('recipe',body.recipe)
-        from .translation import translate_recipe
-        try:
-            return translate_recipe(body.recipe,body.source,force=body.force)
-        except (ValueError,ImportError,RuntimeError) as exc:
-            raise HTTPException(422,str(exc) or 'No se pudo traducir la receta; se conserva el original.') from exc
-
-    @api.post('/v1/translation/warm',status_code=202)
-    def translation_warm(background:BackgroundTasks,actor=Depends(user)):
-        # Online providers need no local warm-up; OPUS stays lazy-loaded.
-        from .online_translation import available
-        return {'queued': False, 'online': available()}
-
-    @api.post('/v1/import-url')
-    def import_url(body: ImportUrl, actor=Depends(user)):
-        rate_limited(actor, 'import-url', 30, 60)
-        from .fetcher import fetch_page
-        from .importer import extract_recipe
-        try:
-            from .catalogs import SOURCES
-            from urllib.parse import urlsplit
-            matched = next((s for s in SOURCES.values() if urlsplit(body.url).hostname in {urlsplit(s['url']).hostname,*s.get('aliases',[])}), None)
-            if matched and matched['id']=='es-encantar':
-                if body.provider and body.provider!='es-encantar': raise ValueError('El enlace pertenece a otra fuente.')
-                from .encantar import import_recipe
-                return import_recipe(body.url)
-            if matched and matched['mode']=='asset':
-                if body.provider and body.provider != matched['id']: raise ValueError('El enlace pertenece a otra fuente.')
-                from .licensed_collections import recipe
-                return recipe(matched['id'],body.url)
-            if urlsplit(body.url).hostname in {'creativegan.net','www.creativegan.net'}:
-                if body.provider and body.provider!='es-creativegan': raise ValueError('El enlace pertenece a otra fuente.')
-                from .creativegan import parse_recipe
-                page, final = fetch_page(body.url)
-                return parse_recipe(page, final)
-            if urlsplit(body.url).hostname=='delokos.wordpress.com':
-                if body.provider and body.provider!='delokos-es': raise ValueError('El enlace pertenece a otra fuente.')
-                from .wordpress_catalog import import_recipe
-                return import_recipe(body.url)
-            if urlsplit(body.url).hostname in ('www.themealdb.com','www.thecocktaildb.com'):
-                expected = 'open-mealdb' if urlsplit(body.url).hostname == 'www.themealdb.com' else 'open-cocktaildb'
-                if body.provider and body.provider != expected: raise ValueError('El enlace pertenece a otra fuente.')
-                from .open_catalogs import mealdb_recipe
-                return mealdb_recipe(body.url)
-            if urlsplit(body.url).hostname=='raw.githubusercontent.com':
-                source_id = body.provider or ('open-chowdown' if '/clarklab/chowdown/' in body.url else '')
-                if source_id != 'open-chowdown': raise ValueError('El enlace pertenece a otra fuente.')
-                from .open_catalogs import github_recipe
-                return github_recipe(source_id, body.url)
-            wiki_source = next((s for s in SOURCES.values() if s['id'].startswith('wiki-') and urlsplit(s['url']).hostname == urlsplit(body.url).hostname), None)
-            if wiki_source:
-                if body.provider and body.provider != wiki_source['id']:
-                    raise ValueError('El enlace pertenece a otra fuente.')
-                from .open_catalogs import wiki_recipe
-                return wiki_recipe(wiki_source,body.url)
-            page, source = fetch_page(body.url)
-            target = urlsplit(source)
-            provider = body.provider or next((s['id'] for s in SOURCES.values() if s['mode']=='web'
-                        and target.hostname in {urlsplit(s['url']).hostname,*s.get('aliases',[])}
-                        and target.path.startswith(urlsplit(s['url']).path.rstrip('/'))), '')
-            result = extract_recipe(page, source, language=SOURCES[provider].get('language_code','es') if provider in SOURCES else 'es')
-            result['source'] = source
-            if provider:
-                from .catalogs import publisher_origin
-                publisher_origin(result, provider)
-            from .photos import hydrate_photos
-            hydrate_photos(result, skip_urls=set(body.skip_photos))
-            # Drop photo references whose hostname resolves to a non-public
-            # address; the client re-validates and pins DNS before fetching.
-            result['photos'] = [p for p in result.get('photos', []) if photo_url_resolves_public(p.get('url', ''))]
-            urls = {p.get('url') for p in result['photos']}
-            if result.get('image_url') not in urls:
-                result.pop('image_url', None)
-            return result
-        except (ValueError, OSError, TimeoutError, http.client.HTTPException) as exc:
-            raise HTTPException(422, str(exc) or 'No se pudo extraer el enlace. Abre la fuente original y conserva la receta como borrador.') from exc
-
-    @api.get('/v1/catalog/{provider}')
-    def catalog(provider: str, q: str = Query(default='', max_length=4000), cursor: str | None = Query(default=None, max_length=80), actor=Depends(user)):
-        rate_limited(actor, 'catalog', 120, 60)
-        from .catalogs import publisher_catalog
-        try:
-            return publisher_catalog(provider, q, cursor)
-        except (ValueError, OSError, TimeoutError, http.client.HTTPException) as exc:
-            raise HTTPException(422, str(exc) or 'La fuente no permite la consulta automática. Abre el sitio original.') from exc
-
-    @api.get('/v1/source-photo/{provider}/{page}')
-    def source_photo(provider: str, page: int, actor=Depends(user)):
-        from .licensed_collections import photo
-        try:
-            return Response(photo(provider,page), media_type='image/jpeg', headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
-        except (ValueError, OSError, TimeoutError, http.client.HTTPException) as exc:
-            raise HTTPException(422, str(exc) or 'No se pudo leer la foto del documento.') from exc
 
     @api.get('/v1/export')
     def export(actor=Depends(user)):

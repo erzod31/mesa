@@ -88,11 +88,6 @@ def main(argv=None):
                 response.raise_for_status()
                 saved = (await client.get('/v1/snapshot')).json()['entities']
                 assert any(e['data']['title'] == recipe['title'] for e in saved)
-            from server.translation import translate_texts
-            translated = {language: translate_texts([text], language)[0] for language,text in
-                          {'en':'Mix 2 eggs.', 'de':'2 Eier mischen.'}.items()}
-            assert '2' in translated['en'] and translated['en'] != 'Mix 2 eggs.'
-            assert translated['de'] == 'Mezclar 2 huevos.'
             # Exercise the packaged OCR models and native DLLs, offline, without
             # saving a photograph or touching the user's recetario.
             import io
@@ -108,7 +103,7 @@ def main(argv=None):
             first = recognize_image(buffer.getvalue())
             second = recognize_image(buffer.getvalue())
             assert all(fragment in second['text'] for fragment in ('2 huevos', '250', 'Batir', '10 minutos'))
-            return {'version': version, 'health': health.json(), 'saveRead': True, 'translation': translated,
+            return {'version': version, 'health': health.json(), 'saveRead': True,
                     'ocr':{'engine':second['engine'], 'text':second['text'], 'cold_ms':first['elapsed_ms'],
                            'warm_ms':second['elapsed_ms'], 'license_url':second['license_url']},
                     'isolatedProfile': str(profile)}

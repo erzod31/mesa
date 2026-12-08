@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -37,7 +37,6 @@ Future<void> main(List<String> args) async {
       }
     }
     final store = await Cookbook.open(profileDirectory: isolatedProfile);
-    documentPhotoLoader = store.fetchDocumentPhoto;
     final timers = KitchenTimers(store);
     await timers.init(enableNotifications: isolatedProfile == null);
     for (final arg in args) {
@@ -69,7 +68,6 @@ Future<void> main(List<String> args) async {
       }
     }
     store.startSync();
-    unawaited(store.prepareTranslation());
     runApp(MesaApp(store: store, timers: timers));
     if (isolatedProfile != null) {
       final proof = File('${isolatedProfile.path}/mesa-ready.json');
@@ -114,7 +112,7 @@ class MesaApp extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
     valueListenable: store.darkMode,
     builder: (context, dark, _) => MaterialApp(
-      title: 'Mesa · Recetario familiar',
+      title: 'Mesa · Recetario personal',
       debugShowCheckedModeBanner: false,
       themeMode: dark ? ThemeMode.dark : ThemeMode.light,
       theme: theme(Brightness.light),
@@ -353,7 +351,6 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> with WidgetsBindingObserver {
   int page = 0;
   final visitedPages = <int>{0};
-  bool libraryDiscovering = false;
   String? selected;
   bool recipeExpanded = false;
   final libraryKey = GlobalKey();
@@ -393,17 +390,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 48,
-          height: 48,
-          child: IconButton.filledTonal(
-            tooltip: 'Importar enlace o texto',
-            icon: const Icon(Icons.download_rounded),
-            onPressed: () =>
-                importRecipeDialog(context, s, (data) => edit(initial: data)),
-          ),
-        ),
       ],
     ),
   );
@@ -435,7 +421,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(s.sync());
-      unawaited(s.prepareTranslation());
     }
   }
 
@@ -560,15 +545,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               ): () {
                 unawaited(edit());
               },
-            if (s.editable)
-              const SingleActivator(
-                LogicalKeyboardKey.keyI,
-                control: true,
-              ): () {
-                unawaited(
-                  importRecipeDialog(context, s, (data) => edit(initial: data)),
-                );
-              },
           },
           child: Scaffold(
             appBar: wide
@@ -591,7 +567,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     children: [
                       if (page == 0 &&
                           s.editable &&
-                          !libraryDiscovering &&
                           MediaQuery.viewInsetsOf(context).bottom == 0)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -650,7 +625,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                           const Padding(
                             padding: EdgeInsets.fromLTRB(24, 4, 20, 26),
                             child: Text(
-                              'Recetas para compartir',
+                              'Mi recetario personal',
                               style: TextStyle(fontSize: 12),
                             ),
                           ),
@@ -787,13 +762,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                                                   timers: widget.timers,
                                                   onExample: () =>
                                                       addExamples(context, s),
-                                                  onImport: () =>
-                                                      importRecipeDialog(
-                                                        context,
-                                                        s,
-                                                        (data) =>
-                                                            edit(initial: data),
-                                                      ),
                                                 ),
                                               },
                                       ),
@@ -822,7 +790,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       onOpen: (e) => open(e, wide),
       onEdit: edit,
       wide: wide,
-      onDiscoveryChanged: (value) => setState(() => libraryDiscovering = value),
     );
     if (wide &&
         selected != null &&
@@ -939,7 +906,7 @@ class RecipeCard extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 if (image.isNotEmpty)
-                  RecipePhoto({'url': image})
+                  RecipePhoto({'image': image})
                 else
                   Container(
                     color: tint,

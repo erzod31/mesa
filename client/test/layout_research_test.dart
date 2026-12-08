@@ -363,7 +363,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Filtros'), findsNothing);
     expect(find.text('Ingredientes'), findsOneWidget);
-    await tester.tap(find.byTooltip('Volver al catálogo'));
+    await tester.tap(find.byTooltip('Volver al recetario'));
     await tester.pumpAndSettle();
     expect(find.text('Filtros'), findsOneWidget);
     expect(tester.takeException(), isNull);

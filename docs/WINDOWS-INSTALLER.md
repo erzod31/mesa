@@ -1,17 +1,19 @@
 # Mesa para Windows
 
-Windows 1.19.8+46 incluye instalador x64 por usuario, cliente Flutter, servidor
-familiar, Python privado y bibliotecas nativas, modelos de traducción básica
-para inglés, francés, italiano, alemán y portugués, y la actualización Android
-que el empaquetador seleccione. Incluye Indra OCR y sus modelos CPU para leer
-fotos sin descargas al reconocerlas. No necesita Python, Node, Flutter ni
-Visual Studio instalados. Véase `docs/OCR-INDRA.md` para conexión y licencias.
+Windows 2.0.0+47 incluye instalador x64 por usuario, cliente Flutter, servidor
+familiar, Python privado y bibliotecas nativas. Incluye Indra OCR y sus modelos
+CPU para leer recetas en papel desde una foto, sin descargas al reconocerlas.
+No necesita Python, Node, Flutter ni Visual Studio instalados. Véase
+`docs/OCR-INDRA.md` para conexión y licencias.
+
+Mesa es un **recetario personal**: tus recetas, con tus fotos, tu lista de
+compra, tu menú semanal y tus temporizadores. No incluye catálogos ni enlaces a
+recetas externas.
 
 Ejecuta el instalador y abre Mesa desde el escritorio o el menú Inicio. Los
 servicios locales funcionan mientras la ventana de Mesa está abierta; cerrar
 Mesa detiene únicamente los servicios que ha iniciado esta instancia.
 Tailscale sigue siendo opcional y externo para compartir fuera del ordenador.
-TranslateGemma/Ollama es una mejora opcional y no forma parte de este paquete.
 
 El programa se instala en `%LOCALAPPDATA%\Programs\Mesa`. El servidor conserva
 sus datos en `%LOCALAPPDATA%\Mesa\server`; el cliente mantiene su carpeta habitual
@@ -39,7 +41,7 @@ La actualización desde `Mi espacio > Actualizar Mesa` se describe en
 La primera instalación no importa automáticamente las bases privadas de un
 checkout portable anterior: conserva ese proyecto y exporta/importa o empareja
 explícitamente el recetario que quieras compartir. No se distribuyen recetas
-personales, credenciales, catálogos privados ni colas dentro del instalador.
+personales, credenciales ni colas dentro del instalador.
 
 No se cierran aplicaciones ajenas al instalar. Si Mesa está abierta, ciérrala
 antes de actualizar para que Windows pueda sustituir sus archivos. Conserva
@@ -61,5 +63,3 @@ El antiguo parámetro experimental `/ISOLATED` del instalador está retirado:
 el instalador final lo rechaza antes de modificar el sistema. La instalación,
 actualización y desinstalación normales quedan pendientes de una prueba en una
 VM o un perfil de Windows independiente; una carpeta distinta no basta.
-
-

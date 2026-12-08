@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:mesa/editor.dart';
 import 'package:mesa/input_files.dart';
 import 'package:mesa/store.dart';
@@ -71,49 +69,6 @@ void main() {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
-      s.dispose();
-    },
-  );
-  testWidgets(
-    'An import finishing after dismissal does not update a dead dialog',
-    (tester) async {
-      final gate = Completer<http.Response>();
-      final s = Cookbook(
-        LocalDb(NativeDatabase.memory()),
-        client: MockClient((req) => gate.future),
-      );
-      await tester.runAsync(() => s.load(readSecrets: false));
-      await tester.runAsync(() => s.preference('url', 'http://127.0.0.1:8765'));
-      s.token = 'synthetic';
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (c) => Scaffold(
-              body: TextButton(
-                onPressed: () => importRecipeDialog(
-                  c,
-                  s,
-                  (_) =>
-                      throw StateError('Dismissed import cannot open editor'),
-                ),
-                child: const Text('Abrir importación'),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('Abrir importación'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'texto de receta');
-      await tester.tap(find.text('Revisar receta'));
-      await tester.pump();
-      final dialogContext = tester.element(find.byType(AlertDialog));
-      Navigator.of(dialogContext).pop();
-      await tester.pumpAndSettle();
-      gate.complete(http.Response('not json', 500));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
       s.dispose();
     },
   );

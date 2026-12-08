@@ -1,9 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
-
-import 'licensed_photos.dart';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
@@ -17,7 +14,6 @@ import 'package:uuid/uuid.dart';
 
 import 'models.dart';
 import 'photo_data.dart';
-import 'translation.dart';
 import 'api.dart';
 
 class LocalDb extends GeneratedDatabase {
@@ -142,57 +138,6 @@ class Cookbook extends ChangeNotifier {
         'https://huggingface.co/datalab-to/indra-ocr/blob/bd02167fdf2005a19962cc15188f8496a2c87d3b/LICENSE';
   }
 
-  Future<void> prepareTranslation() async {
-    if (url.isEmpty || token.isEmpty) return;
-    try {
-      await request(
-        'POST',
-        '/v1/translation/warm',
-        responseTimeout: const Duration(seconds: 3),
-      );
-    } catch (_) {}
-  }
-
-  Future<Map<String, dynamic>> translateImportedRecipe(
-    Map<String, dynamic> recipe, {
-    String? language,
-    bool force = false,
-  }) async {
-    final source = language ?? translationSource(recipe, force: force);
-    if (source == 'es' ||
-        (!force && recipe['translation']?['target_language'] == 'es')) {
-      return recipe;
-    }
-    if (url.isNotEmpty && token.isNotEmpty) {
-      try {
-        final wait = Duration(
-          seconds: defaultTargetPlatform == TargetPlatform.android ? 30 : 180,
-        );
-        final translated = Map<String, dynamic>.from(
-          await request(
-            'POST',
-            '/v1/translate-recipe',
-            body: {'recipe': recipe, 'source': source, 'force': force},
-            responseTimeout: wait,
-          ).timeout(wait),
-        );
-        validateSpanishTranslation(recipe, translated);
-        return translated;
-      } catch (_) {
-        if (defaultTargetPlatform != TargetPlatform.android) rethrow;
-      }
-    }
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      return translateRecipeLocally(
-        recipe,
-        androidRecipeTranslation,
-        language: source,
-        force: force,
-      );
-    }
-    throw Exception('Conecta Mesa al ordenador para traducir esta receta.');
-  }
-
   List<Entry> of(String kind, {bool trash = false}) =>
       entries.where((x) => x.kind == kind && x.deleted == trash).toList();
   Entry? get(String id) {
@@ -253,7 +198,7 @@ class Cookbook extends ChangeNotifier {
 
   Future<void> migratePhotos() async {
     final done = await db
-        .customSelect("SELECT 1 FROM prefs WHERE key='online-photos-v1'")
+        .customSelect("SELECT 1 FROM prefs WHERE key='local-photos-v1'")
         .getSingleOrNull();
     if (done != null) return;
     await db.transaction(() async {
@@ -277,7 +222,7 @@ class Cookbook extends ChangeNotifier {
             continue;
           }
           if (value is! Map && value is! List) continue;
-          final normalized = jsonEncode(onlinePhotoTree(value));
+          final normalized = jsonEncode(cleanPhotoTree(value));
           if (normalized != original) {
             await db.customStatement(
               'UPDATE $table SET $column=? WHERE $key=?',
@@ -286,7 +231,7 @@ class Cookbook extends ChangeNotifier {
           }
         }
       }
-      await _pref('online-photos-v1', 'true');
+      await _pref('local-photos-v1', 'true');
     });
   }
 
@@ -296,9 +241,9 @@ class Cookbook extends ChangeNotifier {
   );
   Future<void> preference(String key, String value) => locked(() async {
     var clean = value;
-    if (key.startsWith('draft:') || key == 'catalog-cache') {
+    if (key.startsWith('draft:')) {
       try {
-        clean = jsonEncode(onlinePhotoTree(jsonDecode(value)));
+        clean = jsonEncode(cleanPhotoTree(jsonDecode(value)));
       } catch (_) {}
     }
     await _pref(key, clean);
@@ -318,7 +263,7 @@ class Cookbook extends ChangeNotifier {
         entry.kind,
         entry.revision,
         jsonEncode(
-          entry.kind == 'recipe' ? onlineRecipeData(entry.data) : entry.data,
+          entry.kind == 'recipe' ? cleanRecipeData(entry.data) : entry.data,
         ),
         entry.deleted ? 1 : 0,
       ]);
@@ -347,7 +292,7 @@ class Cookbook extends ChangeNotifier {
           ? <String, dynamic>{}
           : Map<String, dynamic>.from(jsonDecode(row.read<String>('data')));
       final rawValue = action == 'check' ? {...old, ...data} : data;
-      final value = kind == 'recipe' ? onlineRecipeData(rawValue) : rawValue;
+      final value = kind == 'recipe' ? cleanRecipeData(rawValue) : rawValue;
       validateEntryData(kind, value);
       final queued = await db
           .customSelect(
@@ -400,48 +345,6 @@ class Cookbook extends ChangeNotifier {
       save(entry.kind, entry.copyData(), id: entry.id);
   Future<void> toggleFavorite(Entry entry) =>
       preference('favorite:${entry.id}', (!favorite(entry.id)).toString());
-
-  Future<Uint8List> fetchDocumentPhoto(String provider, int page) async {
-    final base = url;
-    if (base.isEmpty || token.isEmpty) {
-      throw Exception(
-        'Conecta el ordenador para ver las fotos del recetario PDF.',
-      );
-    }
-    final source = documentPhotoUrl(provider) ?? '';
-    if (documentPhotoReference('$source?mesa_recipe_image=$page') == null) {
-      throw Exception('Foto no revisada.');
-    }
-    final request = http.Request(
-      'GET',
-      Uri.parse('$base/v1/source-photo/$provider/$page'),
-    )..followRedirects = false;
-    request.headers.addAll({
-      'Authorization': 'Bearer $token',
-      'Cache-Control': 'no-store',
-    });
-    final response = await client
-        .send(request)
-        .timeout(const Duration(seconds: 55));
-    if (response.statusCode != 200 ||
-        !(response.headers['content-type'] ?? '').startsWith('image/jpeg') ||
-        (response.contentLength ?? 0) > 10000000) {
-      await response.stream.listen((_) {}).cancel();
-      throw Exception(
-        'No se pudo consultar la foto del documento. Revisa la conexión con el ordenador.',
-      );
-    }
-    final bytes = BytesBuilder(copy: false);
-    await for (final chunk in response.stream.timeout(
-      const Duration(seconds: 15),
-    )) {
-      if (bytes.length + chunk.length > 10000000) {
-        throw Exception('Foto demasiado grande.');
-      }
-      bytes.add(chunk);
-    }
-    return bytes.takeBytes();
-  }
 
   Future<dynamic> request(
     String method,
@@ -718,7 +621,7 @@ class Cookbook extends ChangeNotifier {
                 };
                 await db.customStatement('INSERT INTO conflicts VALUES (?,?)', [
                   proposal['id'],
-                  jsonEncode(onlinePhotoTree(proposal)),
+                  jsonEncode(cleanPhotoTree(proposal)),
                 ]);
                 await db.customStatement(
                   'DELETE FROM outbox WHERE entity_id=?',
@@ -905,7 +808,7 @@ class Cookbook extends ChangeNotifier {
       validateEntryData(
         raw['kind'],
         raw['kind'] == 'recipe'
-            ? onlineRecipeData(Map<String, dynamic>.from(raw['data']))
+            ? cleanRecipeData(Map<String, dynamic>.from(raw['data']))
             : Map<String, dynamic>.from(raw['data']),
       );
     }
@@ -933,7 +836,7 @@ class Cookbook extends ChangeNotifier {
           }
         }
       }
-      final clean = raw['kind'] == 'recipe' ? onlineRecipeData(data) : data;
+      final clean = raw['kind'] == 'recipe' ? cleanRecipeData(data) : data;
       validateEntryData(raw['kind'], clean);
       prepared.add(Entry(ids[raw['id']]!, raw['kind'], 0, clean));
     }

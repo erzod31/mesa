@@ -131,35 +131,22 @@ def main():
     profile=lab/'profile'
     backend=lab/'backend.json'
     subprocess.run([str(extracted/'Mesa.exe'),'--isolated-profile',str(profile),'--self-test','--report',str(backend)],check=True,timeout=120,env=clean_env)
-    passed('frozen_backend_save_read_translation',json.loads(backend.read_text(encoding='utf-8')))
+    backend=json.loads(backend.read_text(encoding='utf-8'))
+    assert backend['version']==manifest['appVersion'] and backend['saveRead'] and backend['ocr']['engine']=='indra-ocr'
+    passed('frozen_backend_save_read_ocr',backend)
     launch_file=lab/'launch.json'
     launcher=subprocess.Popen([str(extracted/'Mesa.exe'),'--isolated-profile',str(profile),'--report',str(launch_file)],cwd=extracted,env=clean_env)
     launch=wait_json(launch_file)
     ready_file=profile/'client/mesa-ready.json'
     ready=wait_json(ready_file,lambda v:v.get('ready') and v.get('connected'))
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    config=json.loads((profile/'server/desktop-connection.json').read_text(encoding='utf-8'))
-    url=f'http://127.0.0.1:{launch["apiPort"]}'
-    headers={'Authorization':'Bearer '+config['token'],'Content-Type':'application/json'}
-    structured={'@type':'Recipe','name':'Sopa','recipeIngredient':['2 huevos'],'recipeInstructions':['Batir.']}
-    body=json.dumps({'text':'<script type="application/ld+json">'+json.dumps(structured)+'</script>'}).encode()
-    with opener.open(urllib.request.Request(url+'/v1/import',data=body,headers=headers),timeout=10) as response:
-        imported=json.load(response)
-        assert imported['steps']==['Batir.'] and imported['ingredients']==['2 huevos']
     with opener.open(f'http://127.0.0.1:{launch["downloadPort"]}/descargar/update.json',timeout=5) as response:
         feed=json.load(response)
     bundled_feed=json.loads((extracted/'updates/android-update.json').read_text(encoding='utf-8-sig'))
     assert feed['version_code']==bundled_feed['version_code'] and feed['version']==bundled_feed['version']
-    for language,text in {'en':'Mix 2 eggs.','fr':'Mélanger 2 œufs.','it':'Mescolare 2 uova.','de':'2 Eier mischen.','pt':'Misture 2 ovos.'}.items():
-        recipe={'title':text,'language':language,'ingredients':['2 huevos'],'steps':[text],'servings':2,'tags':[]}
-        body=json.dumps({'recipe':recipe,'source':language}).encode()
-        with opener.open(urllib.request.Request(url+'/v1/translate-recipe',data=body,headers=headers),timeout=90) as response:
-            translated=json.load(response)
-            assert translated['language']=='es' and '2' in translated['steps'][0] and translated['original']['steps']==[text]
-        passed('translation_'+language,{'steps':translated['steps'],'originalPreserved':True})
     state=recipe_state(profile)
     assert state['entities'] and state['integrity']=='ok'
-    passed('isolated_native_first_frame_api_and_import',{'ready':ready,'process':launch,'steps':imported['steps'],'androidFeed':feed['version']})
+    passed('isolated_native_first_frame_api',{'ready':ready,'process':launch,'androidFeed':feed['version']})
     print('READY_FOR_UI '+str(lab),flush=True)
     if args.pause_for_ui:
         deadline=time.monotonic()+240

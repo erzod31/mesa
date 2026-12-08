@@ -6,11 +6,10 @@ class SettingsPage extends StatelessWidget {
     required this.store,
     required this.timers,
     required this.onExample,
-    required this.onImport,
   });
   final Cookbook store;
   final KitchenTimers timers;
-  final VoidCallback onExample, onImport;
+  final VoidCallback onExample;
   @override
   Widget build(BuildContext context) {
     final s = store;
@@ -128,15 +127,10 @@ class SettingsPage extends StatelessWidget {
                   ),
                 if (s.editable)
                   OutlinedButton.icon(
-                    onPressed: onImport,
-                    icon: const Icon(Icons.content_paste),
-                    label: const Text('Pegar receta o enlace'),
+                    onPressed: () => trashDialog(context, s),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Papelera'),
                   ),
-                OutlinedButton.icon(
-                  onPressed: () => trashDialog(context, s),
-                  icon: const Icon(Icons.delete_outline),
-                  label: const Text('Papelera'),
-                ),
                 if (s.role == 'admin')
                   OutlinedButton.icon(
                     onPressed: () => guard(context, () async {
@@ -155,7 +149,7 @@ class SettingsPage extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Las exportaciones contienen recetas y enlaces a fotos, sin claves de acceso. La copia del servidor también conserva miembros e historial. Guarda una copia fuera del ordenador.',
+              'Las exportaciones contienen tus recetas con sus fotos, sin claves de acceso. La copia del servidor también conserva miembros e historial. Guarda una copia fuera del ordenador.',
               style: TextStyle(fontSize: 13, height: 1.6),
             ),
           ],
@@ -199,7 +193,7 @@ class SettingsPage extends StatelessWidget {
           title: Text('Acerca de Mesa'),
           children: [
             Text(
-              'Las recetas y los borradores se guardan en este dispositivo. La familia se actualiza al abrir la app y cada 15 segundos mientras está abierta. Tailscale debe estar conectado; el ordenador servidor debe estar encendido. Las raciones y la importación automática requieren una revisión humana.',
+              'Las recetas y los borradores se guardan en este dispositivo. La familia se actualiza al abrir la app y cada 15 segundos mientras está abierta. Tailscale debe estar conectado; el ordenador servidor debe estar encendido. Revisa las cantidades al adaptar una receta.',
               style: TextStyle(height: 1.6),
             ),
           ],

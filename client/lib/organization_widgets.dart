@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import 'models.dart';
 import 'organization.dart';
@@ -25,7 +25,7 @@ class GroupPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        label(type == 'category' ? 'Categorías' : 'Mis catálogos'),
+        label(type == 'category' ? 'Categorías' : 'Mis colecciones'),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -47,7 +47,7 @@ class GroupPicker extends StatelessWidget {
             ActionChip(
               avatar: const Icon(Icons.add, size: 18),
               label: Text(
-                type == 'category' ? 'Crear categoría' : 'Crear catálogo',
+                type == 'category' ? 'Crear categoría' : 'Crear colección',
               ),
               onPressed: () async {
                 final id = await groupDialog(context, store, type);
@@ -76,7 +76,7 @@ Future<String?> groupDialog(
       controllers: [text],
       builder: (c, set) => AlertDialog(
         title: Text(
-          '${entry == null ? 'Crear' : 'Renombrar'} ${type == 'category' ? 'categoría' : 'catálogo'}',
+          '${entry == null ? 'Crear' : 'Renombrar'} ${type == 'category' ? 'categoría' : 'colección'}',
         ),
         content: SizedBox(
           width: 420,
@@ -162,10 +162,10 @@ Future<void> organizeDialog(BuildContext context, Cookbook s) => showDialog(
           shrinkWrap: true,
           children: [
             const Text(
-              'Una receta puede estar en varias categorías y catálogos. Se comparten con tu familia al sincronizar.',
+              'Una receta puede estar en varias categorías y colecciones. Se comparten con tu familia al sincronizar.',
             ),
             for (final type in ['catalog', 'category']) ...[
-              label(type == 'catalog' ? 'Mis catálogos' : 'Categorías'),
+              label(type == 'catalog' ? 'Mis colecciones' : 'Categorías'),
               for (final group in recipeGroups(s, type))
                 ListTile(
                   leading: Icon(
@@ -213,7 +213,7 @@ Future<void> organizeDialog(BuildContext context, Cookbook s) => showDialog(
                   onPressed: () => groupDialog(c, s, type),
                   icon: const Icon(Icons.add),
                   label: Text(
-                    type == 'catalog' ? 'Crear catálogo' : 'Crear categoría',
+                    type == 'catalog' ? 'Crear colección' : 'Crear categoría',
                   ),
                 ),
             ],

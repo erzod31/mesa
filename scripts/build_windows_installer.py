@@ -8,13 +8,11 @@ import os
 import shutil
 import subprocess
 import sys
-import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.release_signing import sign_android
 TOOLS = ROOT / '.tools/windows-installer'
-MODELS = ('opus-en-es', 'opus-fr-es', 'opus-it-es', 'opus-de-es', 'pt-en')
 
 
 def digest(path):
@@ -55,8 +53,8 @@ def main():
     # Only inference modules are needed. Model converters require unrelated ML
     # development frameworks and are deliberately excluded from the runtime.
     if not args.skip_freeze:
-        command = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--onedir', '--windowed', '--name', 'Mesa', '--icon', str(ROOT/'client/windows/runner/resources/app_icon.ico'), '--distpath', str(work/'freeze'), '--workpath', str(work/'pyinstaller'), '--specpath', str(work), '--paths', str(ROOT), '--paths', str(runtime_sites), '--collect-binaries', 'ctranslate2', '--copy-metadata', 'ctranslate2', '--hidden-import', 'ctranslate2', '--hidden-import', 'sentencepiece', '--hidden-import', 'uvicorn.loops.asyncio', '--hidden-import', 'uvicorn.protocols.http.h11_impl', '--hidden-import', 'uvicorn.lifespan.on']
-        for excluded in ('torch', 'tensorflow', 'transformers', 'ctranslate2.converters', 'ctranslate2.specs', 'pytest', 'matplotlib', 'pandas', 'scipy', 'IPython', 'tkinter'):
+        command = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--onedir', '--windowed', '--name', 'Mesa', '--icon', str(ROOT/'client/windows/runner/resources/app_icon.ico'), '--distpath', str(work/'freeze'), '--workpath', str(work/'pyinstaller'), '--specpath', str(work), '--paths', str(ROOT), '--paths', str(runtime_sites), '--hidden-import', 'uvicorn.loops.asyncio', '--hidden-import', 'uvicorn.protocols.http.h11_impl', '--hidden-import', 'uvicorn.lifespan.on']
+        for excluded in ('torch', 'tensorflow', 'transformers', 'pytest', 'matplotlib', 'pandas', 'scipy', 'IPython', 'tkinter'):
             command += ['--exclude-module', excluded]
         ocr_models = ROOT/'.tools/ocr/indra-v1.1.0'
         ocr_manifest = json.loads((ocr_models/'mesa-model-manifest.json').read_text(encoding='utf-8'))
@@ -67,13 +65,7 @@ def main():
                     '--collect-data', 'onnxruntime', '--collect-all', 'pypdfium2_raw',
                     '--hidden-import', 'cv2', '--hidden-import', 'pypdfium2',
                     '--add-data', f'{ocr_models};.tools/ocr/indra-v1.1.0']
-        for source, target in ((ROOT/'server', 'server'), (ROOT/'client/assets/translation', 'client/assets/translation')):
-            command += ['--add-data', f'{source};{target}']
-        for model in MODELS:
-            source = ROOT/'.tools/translation'/model
-            if not source.is_dir():
-                raise FileNotFoundError(source)
-            command += ['--add-data', f'{source};.tools/translation/{model}']
+        command += ['--add-data', f'{ROOT/"server"};server']
         command += [str(ROOT/'scripts/windows_launcher.py')]
         (work/'freeze-command.json').write_text(json.dumps(command, ensure_ascii=False, indent=2), encoding='utf-8')
         subprocess.run(command, cwd=ROOT, env=env, check=True)
@@ -96,11 +88,6 @@ def main():
         raise FileNotFoundError(client/'mesa.exe')
     if not (stage/'MesaUpdateHelper.exe').is_file():
         raise FileNotFoundError('Falta el asistente de actualización Windows incluido.')
-    # importlib.metadata identifies the translation runtime in persisted cache
-    # keys. Include it also when reusing a previously frozen staging directory.
-    distribution=importlib.metadata.distribution('ctranslate2')
-    metadata_dir=next(file.parts[0] for file in distribution.files if file.parts[0].endswith('.dist-info'))
-    shutil.copytree(distribution.locate_file(metadata_dir),stage/'_internal'/metadata_dir,dirs_exist_ok=True)
     shutil.copytree(client, stage/'app', dirs_exist_ok=True)
     # App-local CRT avoids requiring elevation or an external runtime install.
     crt_root = Path(r'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Redist\MSVC')
@@ -131,7 +118,7 @@ def main():
     ocr_models = ROOT/'.tools/ocr/indra-v1.1.0'
     for name in ('LICENSE','CODE-LICENSE.txt','README.md','mesa-model-manifest.json'):
         shutil.copy2(ocr_models/name, licenses/('Indra-OCR-'+name))
-    for package in ('fastapi', 'uvicorn', 'starlette', 'pydantic', 'pydantic_core', 'httpx', 'httpcore', 'anyio', 'h11', 'click', 'typing_extensions', 'annotated-types', 'annotated-doc', 'typing-inspection', 'pillow', 'pypdf', 'ctranslate2', 'sentencepiece', 'numpy', 'certifi', 'idna', 'indra-ocr', 'onnxruntime', 'opencv-python-headless', 'pypdfium2', 'flatbuffers', 'protobuf', 'packaging', 'cryptography', 'cffi', 'pycparser'):
+    for package in ('fastapi', 'uvicorn', 'starlette', 'pydantic', 'pydantic_core', 'httpx', 'httpcore', 'anyio', 'h11', 'click', 'typing_extensions', 'annotated-types', 'annotated-doc', 'typing-inspection', 'pillow', 'numpy', 'certifi', 'idna', 'indra-ocr', 'onnxruntime', 'opencv-python-headless', 'pypdfium2', 'flatbuffers', 'protobuf', 'packaging', 'cryptography', 'cffi', 'pycparser'):
         distribution = importlib.metadata.distribution(package)
         destination = licenses/package
         destination.mkdir(exist_ok=True)
@@ -144,34 +131,6 @@ def main():
     python_license = Path(sys.base_prefix)/'LICENSE.txt'
     if python_license.exists():
         shutil.copy2(python_license, licenses/'Python-LICENSE.txt')
-    model_sources = {
-        'opus-en-es': 'https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-es/raw/main/README.md',
-        'opus-fr-es': 'https://huggingface.co/Helsinki-NLP/opus-mt-fr-es/raw/main/README.md',
-        'opus-it-es': 'https://huggingface.co/Helsinki-NLP/opus-mt-it-es/raw/main/README.md',
-        'opus-de-es': 'https://huggingface.co/Helsinki-NLP/opus-mt-de-es/raw/main/README.md',
-        'pt-en': 'https://raw.githubusercontent.com/uav4geo/LibreTranslate-Models/3d5ca0a2c3c302287339b2944329f767ac1673f4/LICENSE',
-    }
-    # Cache downloaded license texts so a rebuild is hermetic and doesn't
-    # depend on the network (first build populates the cache).
-    license_cache = ROOT/'.tools/licenses-cache'
-    license_cache.mkdir(exist_ok=True)
-    for model, url in model_sources.items():
-        target = licenses/f'{model}-source.txt'
-        cached = license_cache/f'{model}-source.txt'
-        if not cached.exists():
-            with urllib.request.urlopen(url, timeout=40) as response:
-                cached.write_bytes(response.read())
-        if not target.exists():
-            shutil.copy2(cached, target)
-    (licenses/'translation-models.txt').write_text('Helsinki-NLP / OPUS-MT: en-es CC BY 4.0; fr-es, it-es y de-es, tarjetas Apache 2.0. Modelos originales convertidos a CTranslate2 CPU int8; se conservan cantidades y tokenizadores. Portuguese-English: UAV4GEO / LibreTranslate-Models, MIT; se incluyen los archivos del paquete pt_en 1.0 usados por el motor existente. No se incluyen Stanza ni modelos TranslateGemma. Las tarjetas y procedencias se conservan junto a este aviso.\nhttps://creativecommons.org/licenses/by/4.0/\nhttps://www.apache.org/licenses/LICENSE-2.0\n', encoding='utf-8')
-    for name, url in {'CC-BY-4.0.txt': 'https://creativecommons.org/licenses/by/4.0/legalcode.txt', 'Apache-2.0.txt': 'https://www.apache.org/licenses/LICENSE-2.0.txt'}.items():
-        cached = license_cache/name
-        if not cached.exists():
-            request = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 Mesa installer license copy'})
-            with urllib.request.urlopen(request, timeout=40) as response:
-                cached.write_bytes(response.read())
-        if not (licenses/name).exists():
-            shutil.copy2(cached, licenses/name)
     shutil.copy2(TOOLS/'nsis-3.12/COPYING', licenses/'NSIS-COPYING.txt')
     (licenses/'Visual-C++-runtime.txt').write_text('Microsoft Visual C++ Runtime x64, redistribuibles oficiales de Visual Studio Build Tools 2022 (14.44.35112). Despliegue local en la carpeta de la aplicación, sin instalar componentes globales. Copyright Microsoft Corporation.\nhttps://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files\n', encoding='utf-8')
     shutil.copy2(ROOT/'docs/WINDOWS-INSTALLER.md', stage/'LEEME-Windows.txt')

@@ -72,14 +72,6 @@ def verify(apk):
     size = classes.get(registry, {}).get('registerWith', 0)
     if size <= 1:
         raise ValueError('Android native plugin registration is empty in the APK')
-    registrars = (
-        'com.google.mlkit.nl.translate.NaturalLanguageTranslateRegistrar',
-        'com.google.mlkit.common.internal.CommonComponentRegistrar',
-    )
-    for registrar in registrars:
-        descriptor = 'L'+registrar.replace('.', '/')+';'
-        if classes.get(descriptor, {}).get('<init>', 0) < 1:
-            raise ValueError(f'ML Kit registrar constructor is missing: {registrar}')
     if 'Lcom/google/mlkit/vision/text/TextRecognition;' in classes:
         raise ValueError('The retired ML Kit OCR engine is still present; Mesa now uses private-server Indra OCR.')
     for name in ('jni.JniPlugin', 'jni_flutter.JniFlutterPlugin'):

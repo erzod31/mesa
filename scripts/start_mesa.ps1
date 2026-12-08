@@ -5,8 +5,7 @@ $python = Join-Path $root '.venv/Scripts/python.exe'
 $data = Join-Path $root 'data'
 $logs = Join-Path $root 'output'
 if (!(Test-Path -LiteralPath $python)) { throw 'Falta el entorno Python. Sigue README.md para preparar el servidor.' }
-# La traducción usa un proveedor online opcional (data/online-translation.json)
-# con OPUS local de respaldo; ya no se arranca el worker local de Ollama.
+# El servidor sirve el recetario personal y sus fotos locales; no usa fuentes externas.
 New-Item -ItemType Directory -Force -Path $data,$logs | Out-Null
 # Restrict credentials and server files to the current Windows user and SYSTEM.
 $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name

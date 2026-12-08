@@ -1,7 +1,5 @@
 name: mesa
-description: "A new Flutter project."
-# The following line prevents the package from being accidentally published to
-# pub.dev using `flutter pub publish`. This is preferred for private packages.
+description: "Recetario personal: recetas propias, fotos locales y cocina paso a paso."
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
 # The following defines the version and build number for your application.
@@ -16,7 +14,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.19.8+46
+version: 2.0.0+47
 
 environment:
   sdk: ^3.13.5
@@ -43,13 +41,12 @@ dependencies:
   timezone: ^0.11.1
   image_picker: ^1.2.4
   qr_flutter: ^4.1.0
-  html: ^0.15.7
+  image: ^4.10.2
   cryptography: 2.9.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  image: ^4.10.2
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
@@ -63,14 +60,6 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
-  assets:
-    - assets/translation/culinary-glossary.json
-    - assets/catalogs/book-polaca.json
-    - assets/catalogs/book-los-rios.json
-
-  # The following line ensures that the Material Icons font is
-  # included with your application, so that you can use the icons in
-  # the material Icons class.
   uses-material-design: true
 
   # To add assets to your application, add an assets section, like this:

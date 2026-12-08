@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'photo_data.dart';
 
@@ -27,31 +27,25 @@ void validateEntryData(String kind, Map<String, dynamic> data) {
         throw Exception('Revisa el campo $key.');
       }
     }
-    final original = data['original'];
-    if (original != null) {
-      if (original is! Map ||
-          original['language'] is! String ||
-          original['title'] is! String ||
-          original['title'].length > 250 ||
-          original['notes'] is! String ||
-          original['notes'].length > 120000 ||
-          ['ingredients', 'steps'].any(
-            (key) =>
-                original[key] is! List ||
-                original[key].length > 500 ||
-                original[key].any((v) => v is! String || v.length > 10000),
-          )) {
-        throw Exception('El texto original de la traducción no es válido.');
+    final photos = data['photos'] ?? [];
+    if (photos is! List || photos.length > maxRecipePhotos) {
+      throw Exception('La galería admite hasta $maxRecipePhotos fotos.');
+    }
+    for (final photo in photos) {
+      if (photo is! Map ||
+          photo['image'] is! String ||
+          !validPhoto(photo['image'] as String)) {
+        throw Exception('Revisa los datos de la foto.');
+      }
+      final caption = photo['caption'];
+      if (caption != null && (caption is! String || caption.length > 10000)) {
+        throw Exception('Revisa el pie de foto.');
       }
     }
-    final translation = data['translation'];
-    if (translation != null &&
-        (translation is! Map ||
-            ['source_language', 'target_language', 'engine'].any(
-              (key) =>
-                  translation[key] is! String || translation[key].length > 100,
-            ))) {
-      throw Exception('Los datos de traducción no son válidos.');
+    final cover = data['cover'];
+    if (cover != null &&
+        (cover is! int || cover < 0 || cover >= photos.length)) {
+      throw Exception('Revisa la portada de la receta.');
     }
     final n = data['servings'] ?? 4;
     if (n is! num || !n.isFinite || n <= 0 || n > 10000) {
@@ -65,56 +59,17 @@ void validateEntryData(String kind, Map<String, dynamic> data) {
     if (rating is! int || rating < 0 || rating > 5) {
       throw Exception('La valoración debe estar entre 0 y 5.');
     }
-    for (final key in ['notes', 'source', 'image']) {
+    for (final key in ['notes', 'source']) {
       if (data.containsKey(key) && data[key] is! String) {
         throw Exception('Revisa el campo $key.');
       }
     }
     if ((data['notes'] as String? ?? '').length > 120000 ||
         (data['source'] as String? ?? '').length > 4000) {
-      throw Exception(
-        'Las notas o el enlace de la receta son demasiado largos.',
-      );
+      throw Exception('Las notas o la fuente son demasiado largas.');
     }
-    if ((data['image'] ?? '') != '') {
-      throw Exception('Las fotos se añaden por enlace; no se guardan copias.');
-    }
-    if (data['image_url'] != null &&
-        (data['image_url'] is! String || !onlinePhotoUrl(data['image_url']))) {
-      throw Exception('Revisa el enlace de la portada.');
-    }
-    final photos = data['photos'] ?? [];
-    if (photos is! List || photos.length > 500) {
-      throw Exception('La galería no es válida.');
-    }
-    for (final photo in photos) {
-      if (photo is! Map ||
-          photo.entries.any(
-            (e) =>
-                e.value is! String ||
-                e.value.length > (e.key == 'image' ? 800000 : 10000),
-          )) {
-        throw Exception('Revisa los datos de la foto.');
-      }
-      if ((photo['image'] ?? '') != '' ||
-          (photo['url'] != null && !onlinePhotoUrl(photo['url']))) {
-        throw Exception('La foto necesita un enlace HTTPS público.');
-      }
-    }
-    final origin = data['origin'];
-    if (origin != null &&
-        (origin is! Map ||
-            [
-              'provider',
-              'id',
-              'attribution',
-              'license',
-              'license_url',
-              'url',
-              'language',
-            ].any((k) => origin[k] is! String) ||
-            origin.values.any((v) => v is String && v.length > 4000))) {
-      throw Exception('Revisa la atribución de la receta.');
+    if (data.containsKey('image') || data.containsKey('image_url')) {
+      throw Exception('Guarda las fotos como datos locales, no como enlaces.');
     }
   } else if (kind == 'collection') {
     if (!['category', 'catalog'].contains(data['type']) ||
@@ -122,7 +77,7 @@ void validateEntryData(String kind, Map<String, dynamic> data) {
         data['title'].trim().isEmpty ||
         data['title'].length > 80) {
       throw Exception(
-        'La categoría o catálogo necesita un nombre de hasta 80 caracteres.',
+        'La categoría o colección necesita un nombre de hasta 80 caracteres.',
       );
     }
   } else if (kind == 'shopping') {
