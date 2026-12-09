@@ -130,3 +130,16 @@ def test_invalid_collection_and_rating_are_rejected(api):
     assert send(api, kind='collection', data={'title': '', 'type': 'catalog'}).status_code == 422
     assert send(api, kind='collection', data={'title': 'Test', 'type': 'unknown'}).status_code == 422
     assert send(api, data=recipe() | {'rating': 6}).status_code == 422
+
+
+def test_idea_links_are_validated_and_synced(api):
+    data = {'title': 'Tarta de la abuela', 'url': 'https://example.org/tarta',
+            'notes': 'Probar el domingo', 'tags': ['Postres'], 'category_ids': [],
+            'status': 'idea', 'added': '2026-12-09T09:00:00Z'}
+    assert send(api, eid='idea1', oid='link1', kind='link', data=data).status_code == 200
+    stored = api.get('/v1/snapshot').json()['entities'][0]['data']
+    assert stored['url'] == data['url'] and stored['status'] == 'idea'
+    assert send(api, eid='idea2', oid='link2', kind='link', data=data | {'url': 'http://insecure.example'}).status_code == 422
+    assert send(api, eid='idea3', oid='link3', kind='link', data=data | {'status': 'otro'}).status_code == 422
+    assert send(api, eid='idea1', oid='link4', base=1, kind='link', data=data | {'status': 'probada'}).status_code == 200
+    assert next(e for e in api.get('/v1/snapshot').json()['entities'] if e['id'] == 'idea1')['data']['status'] == 'probada'

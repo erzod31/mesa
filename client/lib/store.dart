@@ -801,7 +801,9 @@ class Cookbook extends ChangeNotifier {
     // Validate the entire file before writing anything.
     for (final raw in items) {
       if (raw is! Map ||
-          !['recipe', 'shopping', 'meal', 'collection'].contains(raw['kind']) ||
+          !['recipe', 'shopping', 'meal', 'collection', 'link'].contains(
+            raw['kind'],
+          ) ||
           raw['data'] is! Map) {
         throw Exception('Hay elementos incorrectos en el archivo.');
       }

@@ -556,6 +556,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             label: 'Compra',
           ),
           NavigationDestination(
+            icon: Icon(Icons.lightbulb_outline_rounded),
+            selectedIcon: Icon(Icons.lightbulb_rounded),
+            label: 'Ideas',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.person_outline_rounded),
             selectedIcon: Icon(Icons.person_rounded),
             label: 'Mi espacio',
@@ -852,7 +857,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                             child: IndexedStack(
                               index: page,
                               children: [
-                                for (var tab = 0; tab < 4; tab++)
+                                for (var tab = 0; tab < 5; tab++)
                                   ExcludeFocus(
                                     excluding: page != tab,
                                     child: Offstage(
@@ -865,6 +870,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                                                 0 => recipes(wide),
                                                 1 => WeekPage(store: s),
                                                 2 => ShoppingPage(store: s),
+                                                3 => IdeasPage(store: s),
                                                 _ => SettingsPage(
                                                   store: s,
                                                   timers: widget.timers,

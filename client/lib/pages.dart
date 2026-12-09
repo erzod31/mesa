@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 import 'package:qr_flutter/qr_flutter.dart';
@@ -28,5 +28,6 @@ part 'pages/recipe_view.dart';
 part 'pages/cooking.dart';
 part 'pages/week.dart';
 part 'pages/shopping.dart';
+part 'pages/ideas.dart';
 part 'pages/settings.dart';
 part 'pages/action_dialogs.dart';

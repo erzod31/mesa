@@ -23,6 +23,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.concurrency import run_in_threadpool
+from urllib.parse import urlsplit
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, field_validator
 
@@ -67,7 +68,7 @@ class Pair(BaseModel):
 class Operation(BaseModel):
     id: str = Field(min_length=1, max_length=80)
     entity_id: str = Field(min_length=1, max_length=80)
-    kind: Literal['recipe', 'shopping', 'meal', 'collection']
+    kind: Literal['recipe', 'shopping', 'meal', 'collection', 'link']
     base: int = Field(ge=0)
     data: dict
     deleted: bool = False
@@ -142,6 +143,30 @@ def validate_data(kind, data):
             cover = data['cover']
             if isinstance(cover, bool) or not isinstance(cover, int) or not 0 <= cover < len(photos):
                 raise HTTPException(422, 'Portada de la galería incorrecta.')
+    elif kind == 'link':
+        if not isinstance(data.get('title'), str) or not data['title'].strip() or len(data['title']) > 250:
+            raise HTTPException(422, 'El enlace necesita un título de hasta 250 caracteres.')
+        url = data.get('url')
+        if not isinstance(url, str) or len(url) > 4000 or not url.startswith('https://'):
+            raise HTTPException(422, 'El enlace debe empezar por https://.')
+        try:
+            parsed = urlsplit(url)
+        except ValueError:
+            raise HTTPException(422, 'El enlace no es válido.')
+        if not parsed.hostname or parsed.username or parsed.password:
+            raise HTTPException(422, 'El enlace no es válido.')
+        for field in ('tags', 'category_ids'):
+            value = data.get(field, [])
+            if not isinstance(value, list) or len(value) > 500 or any(not isinstance(x, str) or len(x) > 10000 for x in value):
+                raise HTTPException(422, 'Formato de enlace incorrecto: ' + field)
+        notes = data.get('notes', '')
+        if not isinstance(notes, str) or len(notes) > 120000:
+            raise HTTPException(422, 'Notas del enlace incorrectas.')
+        if data.get('status', 'idea') not in ('idea', 'probada', 'descartada'):
+            raise HTTPException(422, 'Estado del enlace incorrecto.')
+        added = data.get('added')
+        if added is not None and (not isinstance(added, str) or len(added) > 40):
+            raise HTTPException(422, 'Fecha del enlace incorrecta.')
     elif kind == 'collection':
         if data.get('type') not in ('category', 'catalog') or not isinstance(data.get('title'), str) or not data['title'].strip() or len(data['title']) > 80:
             raise HTTPException(422, 'La categoría o catálogo necesita un nombre de hasta 80 caracteres.')
@@ -310,7 +335,7 @@ def create_app(data_dir: Path | None = None):
 
     @api.get('/health')
     def health():
-        return {'status': 'ok', 'product': 'mesa', 'version': '0.7.0', 'protocol': 1, 'capabilities': ['collections', 'photo-gallery', 'paginated-snapshot', 'indra-ocr']}
+        return {'status': 'ok', 'product': 'mesa', 'version': '0.8.0', 'protocol': 1, 'capabilities': ['idea-links', 'collections', 'photo-gallery', 'paginated-snapshot', 'indra-ocr']}
 
     @api.post('/v1/ocr')
     async def ocr_photo(request: Request, actor=Depends(user)):

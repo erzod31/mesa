@@ -1,4 +1,4 @@
-# Mesa 2.0.2 (código 49) · Recetario personal
+# Mesa 2.1.0 (código 50) · Recetario personal
 
 Mesa es ahora un **recetario personal**: solo tus recetas, con tus fotos, tu
 lista de compra, tu menú semanal y tus temporizadores. Ya no incluye catálogos
@@ -17,6 +17,9 @@ ni enlaces a recetas externas; todo el contenido lo creas o lo guardas tú.
   Windows avisa mientras Mesa está abierta.
 - **Lista de compra** manual y desde recetas, con marcas de comprado
   sincronizadas, y **menú semanal** de comida y cena con envío a la compra.
+- **Ideas de recetas**: guarda enlaces externos con título, notas, estado
+  (idea, probada o descartada), categorías y etiquetas; se abren en el
+  navegador, se buscan y filtran, y se sincronizan con la familia.
 - **OCR** para digitalizar recetas en papel: cámara, archivo o Compartir en
   Android. La lectura la hace Indra OCR en el ordenador de Mesa; la imagen no
   se sube a ningún servicio de terceros y no se guarda. Texto atribuido y

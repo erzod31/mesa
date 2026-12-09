@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'photo_data.dart';
 
@@ -114,6 +114,41 @@ void validateEntryData(String kind, Map<String, dynamic> data) {
     final n = data['servings'] ?? 4;
     if (n is! num || !n.isFinite || n <= 0 || n > 10000) {
       throw Exception('Revisa las raciones del menú.');
+    }
+  } else if (kind == 'link') {
+    final title = data['title'];
+    if (title is! String || title.trim().isEmpty || title.length > 250) {
+      throw Exception('El enlace necesita un título de hasta 250 caracteres.');
+    }
+    final url = data['url'];
+    final uri = url is String ? Uri.tryParse(url) : null;
+    if (url is! String ||
+        url.length > 4000 ||
+        !url.startsWith('https://') ||
+        uri == null ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      throw Exception('El enlace debe empezar por https:// y ser válido.');
+    }
+    for (final key in ['tags', 'category_ids']) {
+      final v = data[key] ?? [];
+      if (v is! List ||
+          v.length > 500 ||
+          v.any((x) => x is! String || x.length > 10000)) {
+        throw Exception('Revisa el campo $key.');
+      }
+    }
+    final notes = data['notes'] ?? '';
+    if (notes is! String || notes.length > 120000) {
+      throw Exception('Revisa las notas del enlace.');
+    }
+    final status = data['status'] ?? 'idea';
+    if (!['idea', 'probada', 'descartada'].contains(status)) {
+      throw Exception('Revisa el estado del enlace.');
+    }
+    final added = data['added'];
+    if (added != null && (added is! String || added.length > 40)) {
+      throw Exception('Revisa la fecha del enlace.');
     }
   } else {
     throw Exception('Tipo de elemento no reconocido.');

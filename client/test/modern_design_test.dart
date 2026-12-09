@@ -1,10 +1,8 @@
 import 'dart:io';
 import 'dart:convert';
-import 'dart:ui' as ui;
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mesa/store.dart';
@@ -64,23 +62,14 @@ void main() {
       for (final entry in {
         1: 'Menú semanal',
         2: 'Lista de compra',
-        3: 'Familia y conexión',
+        3: 'Ideas de recetas',
+        4: 'Familia y conexión',
       }.entries) {
         await tester.tap(find.byType(NavigationDestination).at(entry.key));
         await tester.pumpAndSettle();
         expect(find.text(entry.value).hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
       }
-      await tester.runAsync(() async {
-        final image =
-            await (key.currentContext!.findRenderObject()
-                    as RenderRepaintBoundary)
-                .toImage();
-        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        await File('../output/screenshots/mesa-modern-320-dark-large.png')
-            .writeAsBytes(bytes!.buffer.asUint8List());
-        image.dispose();
-      });
       await tester.tap(find.byType(NavigationDestination).first);
       await tester.pumpAndSettle();
       expect(find.byTooltip('Nueva receta').hitTestable(), findsOneWidget);
